@@ -807,10 +807,12 @@ function missRowEl(e, a, onToggle) {
   const r = document.createElement("div");
   r.className = "missRow";
   const kb = document.createElement("button");
-  kb.type = "button"; kb.className = "missItem"; kb.textContent = a.k;
+  const ausTabelle = nameZu(e.kurs, a.k);
+  kb.type = "button"; kb.className = "missItem"; kb.textContent = ausTabelle ? personName(ausTabelle) : a.k;
   kb.addEventListener("click", () => loadExam(e, a.i));
   const nameInp = document.createElement("input");
   nameInp.type = "text"; nameInp.className = "missName";
+  nameInp.hidden = !!ausTabelle;                       // Name steht schon auf dem Knopf
   nameInp.placeholder = "Name (nur auf diesem Gerät)";
   nameInp.value = a.nm;
   nameInp.addEventListener("change", () => updateAbsentStudent(e, a.i, { nm: nameInp.value }));
@@ -854,7 +856,7 @@ function missRowEl(e, a, onToggle) {
       ev.stopPropagation();
       if (a.nsart === wert) return;
       if (wert === "gleich") {
-        if (!confirm("Kürzel " + a.k + " schreibt die gleiche Arbeit nach. Jetzt freischalten?\n\nDie Arbeit erscheint dann in der Übersicht unter „Nachschriften“ und wird in dieselbe Excel-Datei ausgewertet.")) return;
+        if (!confirm(anzeigeName(e.kurs, a.k) + " schreibt die gleiche Arbeit nach. Jetzt freischalten?\n\nDie Arbeit erscheint dann in der Übersicht unter „Nachschriften“ und wird in dieselbe Excel-Datei ausgewertet.")) return;
         Object.assign(a, { nsart: "gleich", a: false, ng: true });
         ck.checked = true;
         updateAbsentStudent(e, a.i, { nsart: "gleich", a: false, ng: true });
@@ -1131,7 +1133,7 @@ function studentRow(i) {
   });
   const nameEl = row.querySelector(".sname");
   if (person) {
-    nameEl.textContent = person.nach + ", " + person.vor;
+    nameEl.textContent = personName(person);
     const small = document.createElement("small"); small.textContent = st.k || person.k;
     nameEl.appendChild(small);
   } else { nameEl.textContent = st.k || "—"; }
@@ -1203,7 +1205,7 @@ function renderKurs() {
    das Ziel-Kuerzel zur Bestaetigung eintippen. Die letzte Aenderung laesst
    sich (bis zum Neuladen) rueckgaengig machen. */
 let tauschModus = "tauschen", tauschRueck = null;
-function tauschKz(i) { return state.students[i].k || String(i + 1).padStart(2, "0"); }
+function tauschKz(i) { return kursliste[i] ? personName(kursliste[i]) : (state.students[i].k || String(i + 1).padStart(2, "0")); }
 function tauschStand(st) {
   if (st.a) return "fehlt";
   const pr = filled(st);
@@ -1523,7 +1525,7 @@ function renderBewerten() {
   const st = state.students[idx];
   document.getElementById("kuerzelInput").value = st.k || "";
   const person = kursliste[idx];
-  document.getElementById("klarname").textContent = person ? (person.nach + ", " + person.vor) : "";
+  document.getElementById("klarname").textContent = person ? personName(person) : "";
   document.getElementById("fokusInput").value = st.f || "";
   const host = document.getElementById("sections");
   host.innerHTML = "";
@@ -1702,7 +1704,7 @@ function renderHead() {
   const st = state.students[idx], pts = total(st), g = noteFuer(st), pr = filled(st);
   const person = kursliste[idx];
   document.getElementById("ctxTitle").textContent =
-    (idx + 1) + "/" + state.students.length + " · " + (person ? person.nach : (st.k || "—"));
+    (idx + 1) + "/" + state.students.length + " · " + (person ? personName(person) : (st.k || "—"));
   document.getElementById("pts").textContent = fmtP(pts);
   document.getElementById("noteWord").textContent = pr.n ? g.kurz : "–";
   document.getElementById("notePts").textContent = istProzentual() ? "" : (pr.n ? (g.np + " P.") : "–");
@@ -1925,7 +1927,7 @@ function renderAbgeschlossen() {
           const z = document.createElement("div");
           z.className = "abgNs";
           const t = document.createElement("span");
-          const kz = Array.isArray(ns.kuerzel) && ns.kuerzel.length ? ns.kuerzel.join(", ") : ns.titel;
+          const kz = Array.isArray(ns.kuerzel) && ns.kuerzel.length ? ns.kuerzel.map(k => anzeigeName(ns.kurs, k)).join(", ") : ns.titel;
           t.textContent = "Nachschrift " + kz + (ns.fertig_am ? " · fertig " + ns.fertig_am : "");
           const b = document.createElement("button");
           b.type = "button"; b.className = "btn quiet"; b.textContent = "Öffnen";
@@ -2257,7 +2259,7 @@ function renderNsBereich() {
   gruppiert(offen).forEach(({ e, alle }) => {
     const art = artWort(e);
     ablegen(e.kurs, nsKachel("st-open",
-      flagge(e) + alle.map(x => x.a.k).join(", ") + " · Nachschrift zur " + art + " am " + e.datum,
+      flagge(e) + alle.map(x => anzeigeName(e.kurs, x.a.k)).join(", ") + " · Nachschrift zur " + art + " am " + e.datum,
       "Original: " + e.titel + " · " + e.kurs,
       "", null, "Gleiche oder andere " + art + "?", alle));
   });
@@ -2265,7 +2267,7 @@ function renderNsBereich() {
   gruppiert(fehlend).forEach(({ e, alle }) => {
     const art = artWort(e);
     ablegen(e.kurs, nsKachel("st-open",
-      flagge(e) + alle.map(x => x.a.k).join(", ") + " · Nachschrift zur " + art + " am " + e.datum,
+      flagge(e) + alle.map(x => anzeigeName(e.kurs, x.a.k)).join(", ") + " · Nachschrift zur " + art + " am " + e.datum,
       "Original: " + e.titel + " · " + e.kurs,
       "", null, "Bitte veränderte Leistungsüberprüfung erstellen", alle));
   });
@@ -2274,7 +2276,7 @@ function renderNsBereich() {
     const orig = catalog.find(x => x.id === e.nachschrift_von);
     const art = artWort(orig || e);
     const pr = examProgress(e);
-    const kuerzel = Array.isArray(e.kuerzel) && e.kuerzel.length ? e.kuerzel.join(", ") + " · " : "";
+    const kuerzel = Array.isArray(e.kuerzel) && e.kuerzel.length ? e.kuerzel.map(k => anzeigeName(e.kurs, k)).join(", ") + " · " : "";
     const row = nsKachel(pr && (pr.fertig || pr.begonnen) ? "st-part" : "st-ns",
       flagge(e) + kuerzel + "Nachschrift zur " + art + " am " + (orig ? orig.datum : e.datum) +
         " · veränderte " + art,
@@ -2289,7 +2291,7 @@ function renderNsBereich() {
     const art = artWort(e);
     const begonnen = alle.filter(x => x.gesetzt).length;
     ablegen(e.kurs, nsKachel(begonnen ? "st-part" : "st-ns",
-      flagge(e) + alle.map(x => x.k).join(", ") + " · Nachschrift zur " + art + " am " + e.datum + " · gleiche " + art,
+      flagge(e) + alle.map(x => anzeigeName(e.kurs, x.k)).join(", ") + " · Nachschrift zur " + art + " am " + e.datum + " · gleiche " + art,
       "Original: " + e.titel + " · " + e.kurs,
       alle.length + " offen",
       () => loadExam(e, alle[0].i)));
@@ -3164,6 +3166,9 @@ function nameZu(kurs, kuerzel) {
   const m = namenBlatt(kurs), e = m && kuerzel ? m[String(kuerzel).trim()] : null;
   return e ? { nach: e[0], vor: e[1] } : null;
 }
+// Überall gleich angezeigt: „Vorname Nachname“, ohne geladene Namen das Kürzel
+function personName(p) { return ((p.vor || "") + " " + (p.nach || "")).trim(); }
+function anzeigeName(kurs, k) { const n = nameZu(kurs, k); return n ? personName(n) : (k || ""); }
 // Für die geöffnete Klausur: Liste je Arbeit (über das Kürzel), sonst null
 function namenListe(kurs, students) {
   if (!namenBlatt(kurs)) return null;
