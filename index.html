@@ -115,6 +115,7 @@ h3{font-size:15px;margin:20px 0 10px;font-weight:620}
 .baldStatus.warn{background:#fdf0e1;color:var(--warn)}
 .sidx{font-family:var(--mono);font-size:12px;color:var(--soft);min-width:22px}
 .sname{flex:1;font-size:15px;min-width:0}
+img.flagge{height:.8em;width:auto;vertical-align:-.05em;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 .sname small{display:block;font-family:var(--mono);font-size:11px;color:var(--soft);margin-top:1px}
 .sstate{font-family:var(--mono);font-size:12px;color:var(--soft);flex:none}
 .sdone{color:var(--ok);font-weight:620}
@@ -516,6 +517,39 @@ const K_KURS = kurs => "ewh:app:kurs:" + kurs.replace(/\s+/g, "_");
 // Flagge je Fach in der Klausurliste - rein optische Zuordnung, kommt aus
 // meta.fach der jeweiligen Klausur (siehe build_exam() in diesem Skript).
 const FLAGGE_JE_FACH = { "Deutsch": "🇩🇪", "Englisch": "🇬🇧" };
+// Windows kann Flaggen-Emojis nicht darstellen (zeigt „DE“/„GB“). Deshalb
+// ersetzt die App jede Flagge im Text durch ein kleines eingebautes Bild -
+// auf allen Geräten gleich, ohne fremde Dateien.
+const FLAGGEN_BILD = {
+  "🇩🇪": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 3'><rect width='5' height='3' fill='%23FFCE00'/><rect width='5' height='2' fill='%23DD0000'/><rect width='5' height='1' fill='%23000'/></svg>",
+  "🇬🇧": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'><clipPath id='t'><path d='M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z'/></clipPath><path d='M0,0 v30 h60 v-30 z' fill='%23012169'/><path d='M0,0 L60,30 M60,0 L0,30' stroke='%23fff' stroke-width='6'/><path d='M0,0 L60,30 M60,0 L0,30' clip-path='url(%23t)' stroke='%23C8102E' stroke-width='4'/><path d='M30,0 v30 M0,15 h60' stroke='%23fff' stroke-width='10'/><path d='M30,0 v30 M0,15 h60' stroke='%23C8102E' stroke-width='6'/></svg>"
+};
+const FLAGGEN_MUSTER = new RegExp("(" + Object.keys(FLAGGEN_BILD).join("|") + ")");
+function flaggenErsetzen(wurzel) {
+  const knoten = [];
+  const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) if (FLAGGEN_MUSTER.test(w.currentNode.nodeValue)) knoten.push(w.currentNode);
+  knoten.forEach(t => {
+    const p = t.parentNode;
+    if (!p || /^(OPTION|TEXTAREA|SCRIPT|STYLE|TITLE)$/.test(p.nodeName)) return;
+    const frag = document.createDocumentFragment();
+    t.nodeValue.split(FLAGGEN_MUSTER).forEach(teil => {
+      if (FLAGGEN_BILD[teil]) {
+        const img = document.createElement("img");
+        img.className = "flagge"; img.alt = teil; img.src = "data:image/svg+xml," + FLAGGEN_BILD[teil];
+        frag.appendChild(img);
+      } else if (teil) frag.appendChild(document.createTextNode(teil));
+    });
+    p.replaceChild(frag, t);
+  });
+}
+function flaggenBeobachten() {
+  flaggenErsetzen(document.body);
+  new MutationObserver(ms => ms.forEach(m => {
+    if (m.type === "characterData") { if (m.target.parentNode) flaggenErsetzen(m.target.parentNode); }
+    else m.addedNodes.forEach(n => { if (n.nodeType === 1 || n.nodeType === 3) flaggenErsetzen(n.nodeType === 3 ? (n.parentNode || n) : n); });
+  })).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
 let catalog = [], CFG = null, state = null, idx = 0, view = "klausuren";
 let ALL = [], WAHL = {}, DEFAULT_WAHL = {}, storageOK = true, kursliste = [];
 
@@ -3382,6 +3416,7 @@ function tastaturEinrichten() {
   syncEinrichtenUI();
   namenEinrichtenUI();
   tastaturEinrichten();
+  flaggenBeobachten();
   loadCatalog(false);
 })();
 </script>
