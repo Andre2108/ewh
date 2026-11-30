@@ -169,6 +169,15 @@ html.ptrAktiv{overscroll-behavior-y:contain}
 .alert{background:#fff4e6;border:1px solid #f0c48a;color:#7c4a06;border-radius:10px;
   padding:11px 13px;font-size:13px;line-height:1.5;margin-bottom:12px}
 .privacy{font-size:12px;color:var(--soft);line-height:1.5;margin:10px 0 0}
+/* Synchronisierung: Karte in der Übersicht und kleine Statusmarke unten links */
+#syncForm input{margin-top:8px}
+#syncForm textarea{margin-top:8px;min-height:64px}
+.syncPill{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;
+  font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);
+  background:var(--card);color:var(--soft);box-shadow:0 1px 4px rgba(0,0,0,.08);cursor:pointer}
+.syncPill.ok{color:var(--ok)} .syncPill.warn{color:var(--warn)}
+/* Laptop/Windows-Fenster: mehr Breite statt Handy-Spalte */
+@media (min-width:900px){ .wrap,.top-in{max-width:860px} }
 /* Fortschritt je Klausur in der Uebersicht */
 .pbar{height:5px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden;display:flex;flex-basis:100%}
 .pinfo{flex-basis:100%;font-family:var(--mono);font-size:11px;color:var(--soft);margin-top:6px}
@@ -327,11 +336,29 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
       <h2>Erledigt</h2>
       <div class="card" id="abgList"></div>
     </div>
+    <h2>Synchronisierung</h2>
+    <div class="card" id="syncCard">
+      <p class="muted" id="syncStatus" style="margin:0">Aus — Punkte liegen nur auf diesem Gerät.</p>
+      <div class="row" id="syncAktionen" style="margin-top:11px" hidden>
+        <button class="btn" id="syncJetztBtn">Jetzt abgleichen</button>
+        <button class="btn" id="syncCodeBtn">Verbindungscode kopieren</button>
+        <button class="btn quiet" id="syncTrennenBtn">Trennen</button>
+      </div>
+      <button class="btn" id="syncEinrichtenBtn" style="margin-top:11px;width:100%">Einrichten</button>
+      <div id="syncForm" hidden>
+        <p class="muted" style="margin:11px 0 0">Zweites Gerät: nur den Verbindungscode vom ersten Gerät einfügen und dasselbe Passwort eingeben. Erstes Gerät: Repository und Token eintragen und ein Passwort festlegen.</p>
+        <textarea id="syncCode" placeholder="Verbindungscode KMS1.… (vom anderen Gerät)"></textarea>
+        <input type="text" id="syncRepo" placeholder="Repository, z. B. Andre2108/klausurmanager-daten" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input type="password" id="syncToken" placeholder="Token (github_pat_…)" autocomplete="off">
+        <input type="password" id="syncPw" placeholder="Sync-Passwort (auf allen Geräten gleich)" autocomplete="new-password">
+        <button class="btn primary" id="syncGoBtn" style="width:100%;margin-top:9px">Verbinden</button>
+      </div>
+    </div>
     <div class="row">
       <button class="btn quiet" id="refreshBtn">Liste aktualisieren</button>
       <button class="btn quiet" id="tidyBtn">Speicher aufräumen</button>
     </div>
-    <p class="privacy">Punkte und Kursliste liegen ausschließlich auf diesem Gerät. Übertragen wird nur, was du selbst über „Sichern“ kopierst — Kürzel und Punkte, keine Namen.</p>
+    <p class="privacy" id="privacyHint">Punkte und Kursliste liegen ausschließlich auf diesem Gerät. Übertragen wird nur, was du selbst über „Sichern“ kopierst — Kürzel und Punkte, keine Namen.</p>
   </section>
 
   <section id="viewKurs" hidden>
@@ -455,6 +482,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 <div class="flash" id="flash"></div>
 <div class="ptr" id="ptr" aria-hidden="true"><span>↻</span></div>
+<button type="button" class="syncPill" id="syncPill" hidden></button>
 
 <script>
 "use strict";
@@ -478,8 +506,11 @@ let ALL = [], WAHL = {}, DEFAULT_WAHL = {}, storageOK = true, kursliste = [];
 /* ---------------- Speicher ---------------- */
 function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }
                     catch (e) { storageOK = false; return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); storageOK = true; return true; }
-                       catch (e) { storageOK = false; showStorageAlert(); return false; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); storageOK = true; }
+                       catch (e) { storageOK = false; showStorageAlert(); return false; }
+                       // Punktestand einer Klausur ("ewh:<id>") geändert -> für den Abgleich vormerken
+                       if (k.indexOf("ewh:") === 0 && k.indexOf("ewh:app:") !== 0) syncVerfolgen(k.slice(4), v);
+                       return true; }
 function showStorageAlert() {
   const el = document.getElementById("storageAlert");
   el.textContent = "Dieses Gerät speichert gerade nicht automatisch. Sichere deinen Stand über „Sichern“, bevor du die Seite schließt.";
@@ -548,6 +579,9 @@ async function loadExam(entry, openIdx) {
   } catch (e) {
     if (!cfg) { flash("Klausur konnte nicht geladen werden"); return; }
   }
+  // Mit Synchronisierung: erst den Stand vom anderen Gerät holen (höchstens
+  // ein paar Sekunden warten), damit nie ein leerer Stand losgeschickt wird.
+  await syncVorOeffnen(entry.id);
   activate(cfg, openIdx);
 }
 function activate(cfg, openIdx) {
@@ -578,6 +612,16 @@ function activate(cfg, openIdx) {
       });
     }
   }));
+  zustandLaden();
+  const springeZuBewerten = typeof openIdx === "number" && !!state.students[openIdx];
+  idx = springeZuBewerten ? openIdx : 0;
+  document.getElementById("ptsMax").textContent = "/ " + CFG.meta.combination_max;
+  setView(springeZuBewerten ? "bewerten" : "kurs");
+}
+// Stand der geoeffneten Klausur aus dem Speicher holen und normalisieren -
+// beim Oeffnen (activate) und wenn der Abgleich einen neueren Stand vom
+// anderen Geraet eingespielt hat (syncAnwenden).
+function zustandLaden() {
   state = lsGet(K_DATA(CFG.meta.storage_id)) || freshState(CFG.meta.n_students || 30);
   if (!state.students || !state.students.length) state = freshState(CFG.meta.n_students || 30);
   // Nachtraeglich ergaenzte Kuerzel (Config mit mehr Schueler*innen als der
@@ -598,10 +642,6 @@ function activate(cfg, openIdx) {
     if (typeof state.schwelle !== "number") state.schwelle = CFG.meta.defizitschwelle || 0.5;
     CFG.notenfindung = computeNotenfindung(CFG.meta.combination_max, state.schwelle);
   }
-  const springeZuBewerten = typeof openIdx === "number" && !!state.students[openIdx];
-  idx = springeZuBewerten ? openIdx : 0;
-  document.getElementById("ptsMax").textContent = "/ " + CFG.meta.combination_max;
-  setView(springeZuBewerten ? "bewerten" : "kurs");
 }
 function blankStudent(i) {
   const liste = CFG.meta.kuerzel;
@@ -2357,6 +2397,10 @@ function tidyStorage() {
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (!k || k.indexOf("ewh:") !== 0 || k === K_CATALOG || k === K_SEEN || k === K_FARBEN) continue;
+    if (k.indexOf("ewh:app:sync") === 0) {               // Verbindung behalten, Abgleich-Stand nur zu vorhandenen Klausuren
+      if (k.indexOf(K_SYNCMETA("")) === 0 && ids.indexOf(k.slice(K_SYNCMETA("").length)) < 0) weg.push(k);
+      continue;
+    }
     if (k.indexOf("ewh:app:cfg:") === 0) {
       if (ids.indexOf(k.slice(12)) < 0) weg.push(k);
     } else if (k.indexOf("ewh:app:kurs:") === 0) {
@@ -2579,6 +2623,434 @@ function herunterziehenEinrichten() {
   window.addEventListener("touchcancel", () => { if (startY !== null) { startY = null; weg = 0; zeigen(0, true); } }, { passive: true });
 }
 
+/* ---------------- Synchronisierung (Laptop <-> iPhone) ----------------
+   Gleiches Verfahren wie das Notenheft: Der Stand jeder Klausur liegt als
+   km/<storage_id>.json in einem PRIVATEN GitHub-Repository, verschlüsselt mit
+   AES-256-GCM; der Schlüssel entsteht per PBKDF2 (600.000 Runden) aus dem
+   Sync-Passwort und verlässt nie das Gerät. km/_konto.json trägt Salz und
+   Prüfwert, damit ein falsches Passwort sofort auffällt.
+   Abgleich je Feld: Der Stand wird in Pfade zerlegt (Kind -> Kriterium ->
+   Punkte usw.), jeder Pfad trägt den Zeitpunkt seiner letzten Änderung. Beim
+   Zusammenführen gewinnt je Pfad der neuere Wert - so können Laptop und
+   iPhone gleichzeitig an verschiedenen Arbeiten (oder Kriterien) arbeiten.
+   Gelöschte Werte bleiben als Grabstein mit Zeitstempel stehen.
+   Namen fehlender Kinder ("nm") werden nie übertragen. */
+const K_SYNCCFG = "ewh:app:sync";
+const K_SYNCMETA = id => "ewh:app:syncmeta:" + id;
+const SYNC_DIR = "km", SYNC_ITER = 600000, SYNC_SEP = "\u001f", SYNC_TOMB = "\u0000geloescht";
+const SYNC_TAKT = 4000, SYNC_TAKT_ALLE = 30000;
+let syncKette = Promise.resolve(), syncWartend = 0, syncPlan = {}, syncRenderSpaeter = false;
+let syncLetzt = null, syncFehlerText = "", syncSchluesselCache = null, syncLetztAlle = 0, syncListeTimer = null;
+
+function syncCfg() { return lsGet(K_SYNCCFG); }
+function syncMetaHolen(id) { return lsGet(K_SYNCMETA(id)); }
+function syncMetaSchreiben(id, m) { try { localStorage.setItem(K_SYNCMETA(id), JSON.stringify(m)); } catch (e) { showStorageAlert(); } }
+function syncApi() { try { return localStorage.getItem("ewh:app:sync_api_test") || "https://api.github.com"; } catch (e) { return "https://api.github.com"; } }
+
+// ---- Zerlegen / Zusammensetzen ----
+function syncFlach(obj) {
+  const out = {};
+  (function lauf(v, pfad, tiefe) {
+    if (v && typeof v === "object") {
+      const arr = Array.isArray(v), keys = arr ? v.map((_, i) => i) : Object.keys(v);
+      if (!keys.length) { if (pfad) out[pfad] = arr ? [] : {}; return; }
+      keys.forEach(k => {
+        if (tiefe === 0 && (k === "saved" || k === "v" || k === "exam")) return;
+        if (tiefe === 2 && k === "nm") return;          // Namen bleiben auf dem Gerät
+        if (v[k] === undefined) return;
+        lauf(v[k], (pfad ? pfad + SYNC_SEP : "") + (arr ? "#" + k : "." + k), tiefe + 1);
+      });
+    } else if (v !== undefined) out[pfad] = v;
+  })(obj, "", 0);
+  return out;
+}
+function syncAufbau(flach) {
+  const wurzel = {};
+  Object.keys(flach).sort().forEach(pfad => {
+    const v = flach[pfad];
+    if (v === SYNC_TOMB) return;
+    const teile = pfad.split(SYNC_SEP);
+    let o = wurzel;
+    teile.forEach((seg, i) => {
+      const key = seg[0] === "#" ? +seg.slice(1) : seg.slice(1);
+      if (i === teile.length - 1) {
+        if (v && typeof v === "object") { if (!(o[key] && typeof o[key] === "object")) o[key] = Array.isArray(v) ? [] : {}; }
+        else o[key] = v;
+      } else {
+        if (!(o[key] && typeof o[key] === "object")) o[key] = teile[i + 1][0] === "#" ? [] : {};
+        o = o[key];
+      }
+    });
+  });
+  if (Array.isArray(wurzel.students)) {
+    for (let i = 0; i < wurzel.students.length; i++) if (!wurzel.students[i])
+      wurzel.students[i] = { k: String(i + 1).padStart(2, "0"), p: {}, w: {}, f: "", a: false, ab: 0 };
+  }
+  return wurzel;
+}
+function syncMischen(a, b) {
+  const ts = {}, val = {}, alle = {};
+  Object.keys(a.ts).forEach(p => alle[p] = 1); Object.keys(b.ts).forEach(p => alle[p] = 1);
+  Object.keys(alle).forEach(p => {
+    const ta = (p in a.val) ? a.ts[p] || 0 : -1, tb = (p in b.val) ? b.ts[p] || 0 : -1;
+    // Gleichstand: fest nach Inhalt entscheiden, damit beide Geräte dasselbe wählen
+    const q = tb > ta ? b : ta > tb ? a : (JSON.stringify(b.val[p]) > JSON.stringify(a.val[p]) ? b : a);
+    if (p in q.val) { ts[p] = q.ts[p] || 0; val[p] = q.val[p]; }
+  });
+  return { ts, val };
+}
+function syncGleich(a, b) {
+  const ka = Object.keys(a.val), kb = Object.keys(b.val);
+  if (ka.length !== kb.length) return false;
+  return ka.every(p => (p in b.val) && a.ts[p] === b.ts[p] && JSON.stringify(a.val[p]) === JSON.stringify(b.val[p]));
+}
+function syncHatPunkte(d) {
+  return !!(d && d.students && d.students.some(s => s && s.p && Object.keys(s.p).some(f => typeof s.p[f] === "number")));
+}
+
+// ---- Änderungen verfolgen (aus lsSet) ----
+function syncVerfolgen(id, daten) {
+  if (!syncCfg() || !daten || !daten.students) return;
+  const flach = syncFlach(daten), jetzt = Date.now();
+  let m = syncMetaHolen(id), geaendert = false;
+  if (!m || !m.val) {
+    // Erster Stand auf diesem Gerät: Ein frischer, leerer Stand ist "uralt"
+    // (Zeitpunkt 1) und verliert gegen alles vom anderen Gerät. Vorhandene
+    // Punkte zählen mit dem Zeitpunkt ihrer letzten Speicherung.
+    const basis = syncHatPunkte(daten) ? (Date.parse(daten.saved) || jetzt) : 1;
+    m = { ts: {}, val: {}, dirty: basis > 1 };
+    Object.keys(flach).forEach(p => { m.ts[p] = basis; m.val[p] = flach[p]; });
+    geaendert = m.dirty;
+  } else {
+    Object.keys(flach).forEach(p => {
+      if (!(p in m.val) || JSON.stringify(m.val[p]) !== JSON.stringify(flach[p])) { m.val[p] = flach[p]; m.ts[p] = jetzt; geaendert = true; }
+    });
+    Object.keys(m.val).forEach(p => {
+      if (!(p in flach) && m.val[p] !== SYNC_TOMB) { m.val[p] = SYNC_TOMB; m.ts[p] = jetzt; geaendert = true; }
+    });
+    if (geaendert) m.dirty = true;
+  }
+  syncMetaSchreiben(id, m);
+  if (geaendert) syncPlanen(id, 1200);
+}
+
+// ---- Verschlüsselung ----
+const syncB64 = u => btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(u))));
+const syncUnB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function syncSchluesselAbleiten(pw, saltB64) {
+  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: syncUnB64(saltB64), iterations: SYNC_ITER }, basis, 256);
+  return syncB64(bits);
+}
+async function syncAesKey(rohB64) {
+  if (syncSchluesselCache && syncSchluesselCache.roh === rohB64) return syncSchluesselCache.key;
+  const key = await crypto.subtle.importKey("raw", syncUnB64(rohB64), "AES-GCM", false, ["encrypt", "decrypt"]);
+  syncSchluesselCache = { roh: rohB64, key };
+  return key;
+}
+async function syncVerschl(rohB64, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await syncAesKey(rohB64), new TextEncoder().encode(JSON.stringify(obj)));
+  return { iv: syncB64(iv), ct: syncB64(ct) };
+}
+async function syncEntschl(rohB64, box) {
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: syncUnB64(box.iv) }, await syncAesKey(rohB64), syncUnB64(box.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+// ---- GitHub ----
+async function syncGh(cfg, pfad, opt) {
+  opt = opt || {};
+  const headers = Object.assign({ Accept: "application/vnd.github+json", Authorization: "Bearer " + cfg.token }, opt.headers || {});
+  return fetch(syncApi() + "/repos/" + cfg.repo + (pfad ? "/contents/" + pfad : ""),
+               { method: opt.method || "GET", headers, body: opt.body, cache: "no-store" });
+}
+function syncInhalt(j) { return JSON.parse(atob(String(j.content || "").replace(/\s/g, ""))); }
+async function syncDateiSchreiben(cfg, pfad, obj, sha, nachricht) {
+  const body = { message: nachricht, content: btoa(JSON.stringify(obj)) };
+  if (sha) body.sha = sha;
+  return syncGh(cfg, pfad, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+}
+
+// ---- Abgleich ----
+function syncReihe(fn) {
+  syncWartend++;
+  const p = syncKette.then(fn).then(() => { syncLetzt = new Date(); syncFehlerText = ""; },
+    e => { syncFehlerText = (e && e.message) || String(e); });
+  syncKette = p.then(() => { syncWartend--; syncAnzeigen(); });
+  syncAnzeigen();
+  return syncKette;
+}
+function syncPlanen(id, ms) {
+  clearTimeout(syncPlan[id]);
+  syncAnzeigen(true);
+  syncPlan[id] = setTimeout(() => { delete syncPlan[id]; syncReihe(() => syncAbgleichen(id)); }, ms);
+}
+function syncOffen(id) { return !!(CFG && state && CFG.meta.storage_id === id); }
+// Ausstehendes (entprelltes) Speichern sofort ausführen, damit der Abgleich
+// den neuesten Stand der geöffneten Klausur sieht.
+function syncJetztSpeichern(id) {
+  if (syncOffen(id) && saveTimer) {
+    clearTimeout(saveTimer); saveTimer = null;
+    state.saved = new Date().toISOString();
+    lsSet(K_DATA(id), state);
+  }
+}
+// Stand vom anderen Gerät einarbeiten (synchron - nichts kann dazwischenfunken).
+function syncAnwenden(id, eingang) {
+  syncJetztSpeichern(id);
+  const m = syncMetaHolen(id) || { ts: {}, val: {} };
+  const lokal = { ts: m.ts || {}, val: m.val || {} };
+  const neu = syncMischen(lokal, eingang);
+  if (syncGleich(neu, lokal)) return false;
+  const alt = syncOffen(id) ? state : lsGet(K_DATA(id));
+  const daten = syncAufbau(neu.val);
+  if (!Array.isArray(daten.students)) return false;
+  daten.v = 2; daten.exam = id; daten.saved = new Date().toISOString();
+  if (alt && alt.students) alt.students.forEach((s, i) => { if (s && s.nm && daten.students[i]) daten.students[i].nm = s.nm; });
+  try { localStorage.setItem(K_DATA(id), JSON.stringify(daten)); } catch (e) { showStorageAlert(); return false; }
+  m.ts = neu.ts; m.val = neu.val;
+  syncMetaSchreiben(id, m);
+  if (syncOffen(id)) { zustandLaden(); syncAnsichtErneuern(); }
+  else if (view === "klausuren") { clearTimeout(syncListeTimer); syncListeTimer = setTimeout(renderExamList, 300); }
+  return true;
+}
+function syncAnsichtErneuern() {
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || (ae.tagName === "INPUT" && /^(text|number|search)$/.test(ae.type)))) {
+    syncRenderSpaeter = true; return;            // nicht beim Tippen dazwischenfunken
+  }
+  syncRenderSpaeter = false;
+  if (!CFG || !state) return;
+  if (idx >= state.students.length) idx = 0;
+  const y = window.scrollY;
+  if (view === "bewerten") renderBewerten();
+  else if (view === "kurs") renderKurs();
+  else if (view === "sichern") { renderStorageInfo(); renderDoneBox(); }
+  renderHead();
+  window.scrollTo(0, y);
+}
+async function syncAbgleichen(id) {
+  const cfg = syncCfg();
+  if (!cfg) return;
+  syncJetztSpeichern(id);
+  const pfad = SYNC_DIR + "/" + encodeURIComponent(id) + ".json";
+  for (let versuch = 0; versuch < 4; versuch++) {
+    let m = syncMetaHolen(id);
+    const bedingt = m && m.etag && !m.dirty;
+    const res = await syncGh(cfg, pfad, bedingt ? { headers: { "If-None-Match": m.etag } } : {});
+    if (res.status === 304) return;                               // nichts Neues, nichts zu senden
+    if (res.status === 401) throw new Error("Token ungültig oder abgelaufen");
+    let fern = null, sha = null, etag = null;
+    if (res.status === 200) {
+      const j = await res.json();
+      sha = j.sha; etag = res.headers.get("ETag");
+      try { fern = await syncEntschl(cfg.key, syncInhalt(j)); }
+      catch (e) { throw new Error("Daten nicht lesbar – anderes Sync-Passwort?"); }
+    } else if (res.status !== 404) throw new Error("GitHub antwortet " + res.status);
+    if (fern) syncAnwenden(id, fern);
+    m = syncMetaHolen(id);
+    if (!m || !m.val) return;                                     // hier noch nie geöffnet, drüben nichts
+    const lokal = { ts: m.ts, val: m.val };
+    if (fern && syncGleich(lokal, fern)) { m.sha = sha; m.etag = etag; m.dirty = false; syncMetaSchreiben(id, m); return; }
+    if (!fern && !m.dirty) return;                                // leerer Stand: nicht hochladen
+    const put = await syncDateiSchreiben(cfg, pfad, await syncVerschl(cfg.key, lokal), sha, "Klausurmanager-Sync " + id);
+    if (put.status === 200 || put.status === 201) {
+      const j = await put.json();
+      m = syncMetaHolen(id) || m;
+      m.sha = j.content && j.content.sha; m.etag = null;
+      m.dirty = !syncGleich({ ts: m.ts, val: m.val }, lokal);     // inzwischen weiter bewertet? -> gleich nochmal
+      syncMetaSchreiben(id, m);
+      if (m.dirty) syncPlanen(id, 800);
+      return;
+    }
+    if (put.status === 409 || put.status === 422) continue;       // anderes Gerät war schneller: neu holen, mischen
+    if (put.status === 401) throw new Error("Token ungültig oder abgelaufen");
+    if (put.status === 403 || put.status === 404) throw new Error("Token darf nicht schreiben (Contents: Read and write)");
+    throw new Error("GitHub antwortet " + put.status);
+  }
+  syncPlanen(id, 2000);
+}
+// Alle Klausuren: Verzeichnis holen, nur Geändertes einzeln abgleichen.
+async function syncAlle() {
+  const cfg = syncCfg();
+  if (!cfg) return;
+  syncLetztAlle = Date.now();
+  const res = await syncGh(cfg, SYNC_DIR);
+  if (res.status === 401) throw new Error("Token ungültig oder abgelaufen");
+  const liste = res.status === 200 ? await res.json() : [];
+  if (res.status !== 200 && res.status !== 404) throw new Error("GitHub antwortet " + res.status);
+  const fern = {};
+  (Array.isArray(liste) ? liste : []).forEach(f => {
+    const m = /^(.+)\.json$/.exec(f.name || "");
+    if (m && m[1] !== "_konto") fern[decodeURIComponent(m[1])] = f.sha;
+  });
+  const imKatalog = id => !catalog.length || catalog.some(e => e.id === id);
+  const ids = {};
+  Object.keys(fern).forEach(id => { if (imKatalog(id)) ids[id] = 1; });
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("ewh:") === 0 && k.indexOf("ewh:app:") !== 0) ids[k.slice(4)] = 1;
+  }
+  for (const id of Object.keys(ids)) {
+    let m = syncMetaHolen(id);
+    if (!m) { const d = lsGet(K_DATA(id)); if (d) { syncVerfolgen(id, d); m = syncMetaHolen(id); } }
+    if (!m || m.dirty || m.sha !== fern[id]) await syncAbgleichen(id);
+  }
+}
+async function syncVorOeffnen(id) {
+  if (!syncCfg() || navigator.onLine === false) return;
+  await Promise.race([syncReihe(() => syncAbgleichen(id)), new Promise(r => setTimeout(r, 4000))]);
+}
+function syncTakt() {
+  if (!syncCfg() || document.visibilityState !== "visible" || navigator.onLine === false) return;
+  if (syncWartend > 1) return;                                    // Netz langsam: nicht aufstauen
+  if (Date.now() - syncLetztAlle > SYNC_TAKT_ALLE) syncReihe(syncAlle);
+  else if (CFG && state) syncReihe(() => syncAbgleichen(CFG.meta.storage_id));
+}
+
+// ---- Einrichten ----
+function syncRepoPruefen(r) {
+  r = String(r || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/, "").replace(/\/+$/, "");
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(r)) throw new Error("Repository bitte als Besitzer/Name angeben, z. B. Andre2108/klausurmanager-daten");
+  return r;
+}
+async function syncVerbinden(code, repo, token, pw) {
+  if (!pw || pw.length < 8) throw new Error("Das Sync-Passwort braucht mindestens 8 Zeichen.");
+  let ausCode = null;
+  code = String(code || "").replace(/\s/g, "");
+  if (code) {
+    if (code.indexOf("KMS1.") !== 0) throw new Error("Das ist kein Verbindungscode (beginnt mit KMS1.).");
+    try { ausCode = JSON.parse(atob(code.slice(5))); } catch (e) { throw new Error("Verbindungscode unvollständig – bitte ganz kopieren."); }
+    repo = ausCode.r;
+    const roh = await syncSchluesselAbleiten(pw, ausCode.s);
+    try { token = (await syncEntschl(roh, ausCode)).t; }
+    catch (e) { throw new Error("Passwort passt nicht zum Verbindungscode."); }
+  }
+  repo = syncRepoPruefen(repo);
+  token = String(token || "").trim();
+  if (!token) throw new Error("Bitte den Token eintragen.");
+  const cfg = { repo, token };
+  const info = await syncGh(cfg, "");
+  if (info.status === 401) throw new Error("Token ungültig oder abgelaufen.");
+  if (info.status === 404) throw new Error("Repository nicht gefunden – oder der Token hat keinen Zugriff darauf.");
+  if (!info.ok) throw new Error("GitHub antwortet " + info.status);
+  const ij = await info.json();
+  if (!ij.private) throw new Error("Das Repository ist öffentlich. Bitte nur ein PRIVATES Repository verwenden.");
+  const kres = await syncGh(cfg, SYNC_DIR + "/_konto.json");
+  let salt, roh;
+  if (kres.status === 200) {
+    const konto = syncInhalt(await kres.json());
+    salt = konto.salt;
+    roh = await syncSchluesselAbleiten(pw, salt);
+    let ok = false;
+    try { ok = (await syncEntschl(roh, konto.probe)) === "km-ok"; } catch (e) { ok = false; }
+    if (!ok) throw new Error("Das Passwort passt nicht zu den Daten in diesem Repository.");
+  } else if (kres.status === 404) {
+    salt = syncB64(crypto.getRandomValues(new Uint8Array(16)));
+    roh = await syncSchluesselAbleiten(pw, salt);
+    const konto = { format: "km-sync-konto", v: 1, kdf: "PBKDF2-SHA256", iter: SYNC_ITER, salt, probe: await syncVerschl(roh, "km-ok") };
+    const put = await syncDateiSchreiben(cfg, SYNC_DIR + "/_konto.json", konto, null, "Klausurmanager-Sync eingerichtet");
+    if (put.status === 403 || put.status === 404) throw new Error("Token darf nicht schreiben – bei Repository permissions „Contents: Read and write“ wählen.");
+    if (!put.ok) throw new Error("Einrichten fehlgeschlagen (GitHub " + put.status + ").");
+  } else throw new Error("GitHub antwortet " + kres.status);
+  lsSet(K_SYNCCFG, { repo, token, key: roh, salt, seit: new Date().toISOString() });
+  // Vorhandene Stände dieses Geräts erfassen (Zeitpunkt = letzte Speicherung)
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf(K_SYNCMETA("")) === 0) { localStorage.removeItem(k); i--; }
+  }
+  syncLetztAlle = 0;
+  syncReihe(syncAlle);
+}
+async function syncCode() {
+  const cfg = syncCfg();
+  const box = await syncVerschl(cfg.key, { t: cfg.token });
+  return "KMS1." + btoa(JSON.stringify({ r: cfg.repo, s: cfg.salt, iv: box.iv, ct: box.ct }));
+}
+function syncTrennen() {
+  if (!confirm("Synchronisierung auf diesem Gerät beenden? Die Punkte bleiben hier gespeichert, Token und Schlüssel werden entfernt.")) return;
+  const weg = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf("ewh:app:sync") === 0) weg.push(k); }
+  weg.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  syncSchluesselCache = null; syncFehlerText = ""; syncLetzt = null;
+  syncAnzeigen(); flash("Synchronisierung beendet");
+}
+
+// ---- Anzeige ----
+function syncAnzeigen(ausstehend) {
+  const cfg = syncCfg();
+  const pill = document.getElementById("syncPill"), status = document.getElementById("syncStatus");
+  const uhr = d => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  document.getElementById("syncAktionen").hidden = !cfg;
+  document.getElementById("syncEinrichtenBtn").hidden = !!cfg;
+  if (cfg) document.getElementById("syncForm").hidden = true;
+  document.getElementById("privacyHint").textContent = cfg
+    ? "Kürzel und Punkte werden verschlüsselt (nur mit deinem Sync-Passwort lesbar) über dein privates GitHub-Repository mit deinen anderen Geräten abgeglichen. Namen bleiben auf dem Gerät."
+    : "Punkte und Kursliste liegen ausschließlich auf diesem Gerät. Übertragen wird nur, was du selbst über „Sichern“ kopierst — Kürzel und Punkte, keine Namen.";
+  if (!cfg) { pill.hidden = true; status.textContent = "Aus — Punkte liegen nur auf diesem Gerät."; return; }
+  pill.hidden = false;
+  const offen = ausstehend || syncWartend > 0 || Object.keys(syncPlan).length > 0;
+  let text, klasse;
+  if (navigator.onLine === false) { text = "⚠︎ offline – gleicht später ab"; klasse = "warn"; }
+  else if (syncFehlerText) { text = "⚠︎ " + syncFehlerText; klasse = "warn"; }
+  else if (offen) { text = "⟳ gleicht ab …"; klasse = ""; }
+  else { text = "✓ synchron" + (syncLetzt ? " · " + uhr(syncLetzt) : ""); klasse = "ok"; }
+  pill.textContent = text; pill.className = "syncPill " + klasse;
+  status.textContent = "Verbunden mit " + cfg.repo + ". " + text.replace(/^[✓⟳⚠︎ ]+/, "").replace(/^./, c => c.toUpperCase()) + ".";
+}
+function syncEinrichtenUI() {
+  syncAnzeigen();
+  document.getElementById("syncEinrichtenBtn").onclick = () => {
+    const f = document.getElementById("syncForm"); f.hidden = !f.hidden;
+  };
+  document.getElementById("syncGoBtn").onclick = async () => {
+    const btn = document.getElementById("syncGoBtn");
+    btn.disabled = true; btn.textContent = "Verbinde …";
+    try {
+      await syncVerbinden(document.getElementById("syncCode").value, document.getElementById("syncRepo").value,
+                          document.getElementById("syncToken").value, document.getElementById("syncPw").value);
+      ["syncCode", "syncRepo", "syncToken", "syncPw"].forEach(i => document.getElementById(i).value = "");
+      flash("Synchronisierung eingerichtet");
+    } catch (e) { alert((e && e.message) || String(e)); }
+    btn.disabled = false; btn.textContent = "Verbinden";
+    syncAnzeigen();
+  };
+  document.getElementById("syncJetztBtn").onclick = () => { syncLetztAlle = 0; syncReihe(syncAlle); };
+  document.getElementById("syncPill").onclick = () => { syncLetztAlle = 0; syncReihe(syncAlle); };
+  document.getElementById("syncTrennenBtn").onclick = syncTrennen;
+  document.getElementById("syncCodeBtn").onclick = async () => {
+    const code = await syncCode();
+    try { await navigator.clipboard.writeText(code); flash("Code kopiert – auf dem anderen Gerät einfügen"); }
+    catch (e) { prompt("Verbindungscode (enthält den Token verschlüsselt mit deinem Passwort):", code); }
+  };
+  document.addEventListener("focusout", () => setTimeout(() => { if (syncRenderSpaeter) syncAnsichtErneuern(); }, 0));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") { syncLetztAlle = 0; syncTakt(); }
+    else if (CFG && state && syncCfg()) {                          // App wird verlassen: sofort senden
+      const id = CFG.meta.storage_id;
+      syncJetztSpeichern(id);
+      if (syncPlan[id]) { clearTimeout(syncPlan[id]); delete syncPlan[id]; syncReihe(() => syncAbgleichen(id)); }
+    }
+  });
+  window.addEventListener("online", () => { syncAnzeigen(); syncLetztAlle = 0; syncTakt(); });
+  window.addEventListener("offline", () => syncAnzeigen());
+  setInterval(syncTakt, SYNC_TAKT);
+  if (syncCfg()) syncReihe(syncAlle);
+}
+
+/* ---------------- Tastatur (Laptop) ----------------
+   ← / → blättern zwischen den Arbeiten, solange kein Eingabefeld aktiv ist. */
+function tastaturEinrichten() {
+  document.addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || view !== "bewerten" || !state) return;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT")) return;
+    if (e.key === "ArrowLeft" && idx > 0) { idx--; setView("bewerten"); e.preventDefault(); }
+    else if (e.key === "ArrowRight" && idx < state.students.length - 1) { idx++; setView("bewerten"); e.preventDefault(); }
+  });
+}
+
 /* ---------------- Start ---------------- */
 (function init() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -2705,6 +3177,8 @@ function herunterziehenEinrichten() {
   document.addEventListener("visibilitychange", katalogAutoErneuern);
   window.addEventListener("pageshow", katalogAutoErneuern);
   window.addEventListener("online", katalogAutoErneuern);
+  syncEinrichtenUI();
+  tastaturEinrichten();
   loadCatalog(false);
 })();
 </script>
