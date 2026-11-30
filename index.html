@@ -354,6 +354,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
         <button class="btn primary" id="syncGoBtn" style="width:100%;margin-top:9px">Verbinden</button>
       </div>
     </div>
+    <h2>Namen auf diesem Gerät</h2>
+    <div class="card" id="namenCard">
+      <p class="muted" id="namenStatus" style="margin:0"></p>
+      <div class="row" style="margin-top:11px">
+        <button class="btn" id="namenDateiBtn">Kürzel-Tabelle wählen</button>
+        <button class="btn" id="namenCodeBtn" hidden>Namenscode kopieren</button>
+        <button class="btn" id="namenEinfuegenBtn" hidden>Namenscode einfügen</button>
+        <button class="btn quiet" id="namenLoeschenBtn" hidden>Namen entfernen</button>
+      </div>
+      <input type="file" id="namenDatei" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <div id="namenCodeBox" hidden>
+        <textarea id="namenCode" placeholder="Namenscode KMN1.… (vom anderen Gerät)" style="margin-top:9px;min-height:64px"></textarea>
+        <button class="btn primary" id="namenCodeGoBtn" style="width:100%;margin-top:9px">Namen übernehmen</button>
+      </div>
+      <p class="muted" style="margin:11px 0 0">Gelesen werden nur Vorname, Nachname und „Kürzel (final)“. Die Namen ersetzen in der Anzeige die Kürzel – gesendet und abgeglichen werden weiterhin nur Kürzel.</p>
+    </div>
     <div class="row">
       <button class="btn quiet" id="refreshBtn">Liste aktualisieren</button>
       <button class="btn quiet" id="tidyBtn">Speicher aufräumen</button>
@@ -637,7 +653,9 @@ function zustandLaden() {
   state.students.forEach(s => { if (s.k && umbenannt[s.k]) s.k = umbenannt[s.k]; });
   state.students.forEach(s => { s.w = Object.assign({}, DEFAULT_WAHL, s.w || {}); s.p = s.p || {}; s.a = !!s.a; s.wa = !!(s.wa || s.a); abwVermerkBereinigen(s); abwPruefen(s); });
   nsArtAngleichen();
-  kursliste =lsGet(K_KURS(CFG.meta.kurs)) || [];
+  // Namen nur zur Anzeige: aus der lokal geladenen Kürzel-Tabelle, sonst eine
+  // alte, noch auf dem Gerät liegende Kursliste
+  kursliste = namenListe(CFG.meta.kurs, state.students) || lsGet(K_KURS(CFG.meta.kurs)) || [];
   if (istProzentual()) {
     if (typeof state.schwelle !== "number") state.schwelle = CFG.meta.defizitschwelle || 0.5;
     CFG.notenfindung = computeNotenfindung(CFG.meta.combination_max, state.schwelle);
@@ -749,7 +767,8 @@ function examAbsentList(entry) {
     // Staende ab, die "wa" noch nicht kennen.
     abwVermerkBereinigen(st);
     if (!st.wa && !st.a) return;
-    out.push({ i, k: st.k || String(i + 1).padStart(2, "0"), nm: st.nm || "", ng: !!st.ng,
+    const ausTabelle = nameZu(entry.kurs, st.k);
+    out.push({ i, k: st.k || String(i + 1).padStart(2, "0"), nm: st.nm || (ausTabelle ? ausTabelle.vor + " " + ausTabelle.nach : ""), ng: !!st.ng,
                a: !!st.a, nsart: st.nsart || "",
                gesetzt: Object.keys(st.p || {}).some(f => typeof st.p[f] === "number") });
   });
@@ -2397,6 +2416,7 @@ function tidyStorage() {
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (!k || k.indexOf("ewh:") !== 0 || k === K_CATALOG || k === K_SEEN || k === K_FARBEN) continue;
+    if (k === K_NAMEN) continue;                          // Namen gehören zum Gerät, nicht zu einer Klausur
     if (k.indexOf("ewh:app:sync") === 0) {               // Verbindung behalten, Abgleich-Stand nur zu vorhandenen Klausuren
       if (k.indexOf(K_SYNCMETA("")) === 0 && ids.indexOf(k.slice(K_SYNCMETA("").length)) < 0) weg.push(k);
       continue;
@@ -2988,6 +3008,7 @@ function syncAnzeigen(ausstehend) {
   document.getElementById("privacyHint").textContent = cfg
     ? "Kürzel und Punkte werden verschlüsselt (nur mit deinem Sync-Passwort lesbar) über dein privates GitHub-Repository mit deinen anderen Geräten abgeglichen. Namen bleiben auf dem Gerät."
     : "Punkte und Kursliste liegen ausschließlich auf diesem Gerät. Übertragen wird nur, was du selbst über „Sichern“ kopierst — Kürzel und Punkte, keine Namen.";
+  if (document.getElementById("namenStatus")) namenAnzeigen();   // Namenscode-Knöpfe brauchen die Verbindung
   if (!cfg) { pill.hidden = true; status.textContent = "Aus — Punkte liegen nur auf diesem Gerät."; return; }
   pill.hidden = false;
   const offen = ausstehend || syncWartend > 0 || Object.keys(syncPlan).length > 0;
@@ -3037,6 +3058,182 @@ function syncEinrichtenUI() {
   window.addEventListener("offline", () => syncAnzeigen());
   setInterval(syncTakt, SYNC_TAKT);
   if (syncCfg()) syncReihe(syncAlle);
+}
+
+/* ---------------- Namen aus der Kürzel-Tabelle (nur auf diesem Gerät) ----------------
+   Wie im Notenheft: Jedes Gerät liest die Kürzel-Tabelle selbst (oder bekommt
+   einen mit dem Sync-Schlüssel verschlüsselten Namenscode, z. B. per Mail an
+   sich selbst). Gelesen werden NUR „Vorname“, „Nachname“ und „Kürzel (final)“.
+   Die Namen liegen ausschließlich unter K_NAMEN im Speicher dieses Geräts -
+   nie in einem Klausurstand, nie im Abgleich, nie im Sicherungsblock. */
+const K_NAMEN = "ewh:app:namen";
+function namenTabelle() { return lsGet(K_NAMEN); }
+async function xlsxLesen(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const utf8 = u => new TextDecoder().decode(u);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("Das ist keine Excel-Datei (.xlsx).");
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dateien = {};
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    dateien[utf8(buf.subarray(p + 46, p + 46 + nlen))] = { method: dv.getUint16(p + 10, true), csize: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+    p += 46 + nlen + elen + clen;
+  }
+  const lies = async name => {
+    const f = dateien[name];
+    if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const daten = buf.subarray(start, start + f.csize);
+    if (f.method === 0) return utf8(daten);
+    if (f.method !== 8) throw new Error("Diese Excel-Datei ist ungewöhnlich gepackt.");
+    const s = new Blob([daten]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return utf8(new Uint8Array(await new Response(s).arrayBuffer()));
+  };
+  const xml = s => new DOMParser().parseFromString(s, "application/xml");
+  const text = el => Array.from(el.getElementsByTagName("t")).filter(t => ["si", "r", "is"].indexOf(t.parentNode.localName) >= 0).map(t => t.textContent).join("");
+  const spalte = ref => { let k = 0; for (const ch of ref) { if (ch >= "A" && ch <= "Z") k = k * 26 + ch.charCodeAt(0) - 64; else break; } return k - 1; };
+  const wbXml = await lies("xl/workbook.xml");
+  if (!wbXml) throw new Error("Das ist keine Excel-Datei (.xlsx).");
+  const rel = {};
+  Array.from(xml(await lies("xl/_rels/workbook.xml.rels") || "<x/>").getElementsByTagName("Relationship"))
+    .forEach(r => { rel[r.getAttribute("Id")] = r.getAttribute("Target"); });
+  const ss = [];
+  const sst = await lies("xl/sharedStrings.xml");
+  if (sst) Array.from(xml(sst).getElementsByTagName("si")).forEach(si => ss.push(text(si)));
+  const blaetter = {};
+  for (const s of Array.from(xml(wbXml).getElementsByTagName("sheet"))) {
+    const rid = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    let ziel = rel[rid];
+    if (!ziel) continue;
+    ziel = ziel.charAt(0) === "/" ? ziel.slice(1) : "xl/" + ziel.replace(/^\.\//, "");
+    const zeilen = [];
+    Array.from(xml(await lies(ziel) || "<x/>").getElementsByTagName("row")).forEach(row => {
+      const z = zeilen[+row.getAttribute("r") - 1] = [];
+      Array.from(row.getElementsByTagName("c")).forEach(c => {
+        const t = c.getAttribute("t"), vEl = c.getElementsByTagName("v")[0], v = vEl ? vEl.textContent : null;
+        z[spalte(c.getAttribute("r"))] = t === "s" ? (ss[+v] || "") : t === "inlineStr" ? text(c) : (v == null ? "" : v);
+      });
+    });
+    blaetter[s.getAttribute("name")] = zeilen;
+  }
+  return blaetter;
+}
+// Je Blatt nur die drei Spalten: { Blattname: { Kürzel: [Nachname, Vorname] } }
+function namenAusBlaettern(blaetter) {
+  const out = {};
+  Object.keys(blaetter).forEach(name => {
+    const zeilen = blaetter[name];
+    let kopf = -1, iv = -1, inn = -1, ik = -1;
+    for (let r = 0; r < zeilen.length && kopf < 0; r++) {
+      const z = (zeilen[r] || []).map(x => String(x == null ? "" : x).trim());
+      if (z.indexOf("Vorname") >= 0 && z.indexOf("Nachname") >= 0 && z.indexOf("Kürzel (final)") >= 0) {
+        kopf = r; iv = z.indexOf("Vorname"); inn = z.indexOf("Nachname"); ik = z.indexOf("Kürzel (final)");
+      }
+    }
+    if (kopf < 0) return;
+    const m = {};
+    for (let r = kopf + 1; r < zeilen.length; r++) {
+      const z = zeilen[r] || [], k = String(z[ik] == null ? "" : z[ik]).trim();
+      const vor = String(z[iv] == null ? "" : z[iv]).trim(), nach = String(z[inn] == null ? "" : z[inn]).trim();
+      if (k && (vor || nach)) m[k] = [nach, vor];
+    }
+    if (Object.keys(m).length) out[name] = m;
+  });
+  return out;
+}
+// Blatt zur Lerngruppe - dieselbe Regel wie fill_ewh.py (namen_aus_kuerzel_tabelle)
+function namenBlatt(kurs) {
+  const t = namenTabelle();
+  if (!t || !t.blaetter || !kurs) return null;
+  const namen = Object.keys(t.blaetter);
+  const kand = [kurs].concat(kurs.indexOf("-") >= 0 ? [kurs.split("-").slice(1).join("-")] : []);
+  let b = kand.filter(x => namen.indexOf(x) >= 0)[0];
+  if (!b) {
+    const teile = s => s.toLowerCase().split(/[\s_-]+/).filter(Boolean).sort().join("|");
+    const gleich = namen.filter(x => teile(x) === teile(kurs));
+    b = gleich.length === 1 ? gleich[0] : null;
+  }
+  return b ? t.blaetter[b] : null;
+}
+function nameZu(kurs, kuerzel) {
+  const m = namenBlatt(kurs), e = m && kuerzel ? m[String(kuerzel).trim()] : null;
+  return e ? { nach: e[0], vor: e[1] } : null;
+}
+// Für die geöffnete Klausur: Liste je Arbeit (über das Kürzel), sonst null
+function namenListe(kurs, students) {
+  if (!namenBlatt(kurs)) return null;
+  return students.map(s => nameZu(kurs, s && s.k));
+}
+function namenUebernehmen(blaetter, quelle) {
+  const anzahl = Object.keys(blaetter).reduce((n, b) => n + Object.keys(blaetter[b]).length, 0);
+  if (!anzahl) throw new Error("Keine Tabelle mit „Vorname“, „Nachname“ und „Kürzel (final)“ gefunden.");
+  lsSet(K_NAMEN, { v: 1, stand: new Date().toISOString(), quelle, blaetter });
+  if (CFG && state) { zustandLaden(); syncAnsichtErneuern(); }
+  namenAnzeigen(); renderExamList();
+  flash(anzahl + " Namen in " + Object.keys(blaetter).length + " Lerngruppen – nur auf diesem Gerät");
+}
+async function namenCodeErzeugen() {
+  const cfg = syncCfg(), t = namenTabelle();
+  const box = await syncVerschl(cfg.key, { blaetter: t.blaetter });
+  return "KMN1." + btoa(JSON.stringify(box));
+}
+async function namenCodeEinlesen(code) {
+  const cfg = syncCfg();
+  code = String(code || "").replace(/\s/g, "");
+  if (code.indexOf("KMN1.") !== 0) throw new Error("Das ist kein Namenscode (beginnt mit KMN1.).");
+  let box;
+  try { box = JSON.parse(atob(code.slice(5))); } catch (e) { throw new Error("Namenscode unvollständig – bitte ganz kopieren."); }
+  let d;
+  try { d = await syncEntschl(cfg.key, box); } catch (e) { throw new Error("Der Namenscode passt nicht zu deinem Sync-Passwort."); }
+  namenUebernehmen(d.blaetter || {}, "code");
+}
+function namenAnzeigen() {
+  const t = namenTabelle(), cfg = syncCfg();
+  const anzahl = t ? Object.keys(t.blaetter).reduce((n, b) => n + Object.keys(t.blaetter[b]).length, 0) : 0;
+  document.getElementById("namenStatus").textContent = t
+    ? anzahl + " Namen aus " + Object.keys(t.blaetter).length + " Lerngruppen, Stand " +
+      new Date(t.stand).toLocaleDateString("de-DE") + ". Nur auf diesem Gerät – wird nie übertragen."
+    : "Keine Namen geladen – die App zeigt Kürzel.";
+  document.getElementById("namenCodeBtn").hidden = !(t && cfg);
+  document.getElementById("namenEinfuegenBtn").hidden = !cfg;
+  document.getElementById("namenLoeschenBtn").hidden = !t;
+}
+function namenEinrichtenUI() {
+  namenAnzeigen();
+  const inp = document.getElementById("namenDatei");
+  document.getElementById("namenDateiBtn").onclick = () => { inp.value = ""; inp.click(); };
+  inp.addEventListener("change", async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try { namenUebernehmen(namenAusBlaettern(await xlsxLesen(f)), "datei"); }
+    catch (e) { alert((e && e.message) || String(e)); }
+  });
+  document.getElementById("namenCodeBtn").onclick = async () => {
+    const code = await namenCodeErzeugen();
+    try { await navigator.clipboard.writeText(code); flash("Namenscode kopiert – per Mail an dich selbst schicken"); }
+    catch (e) { prompt("Namenscode (verschlüsselt mit deinem Sync-Passwort):", code); }
+  };
+  document.getElementById("namenEinfuegenBtn").onclick = () => {
+    const b = document.getElementById("namenCodeBox"); b.hidden = !b.hidden;
+    if (!b.hidden) document.getElementById("namenCode").focus();
+  };
+  document.getElementById("namenCodeGoBtn").onclick = async () => {
+    try {
+      await namenCodeEinlesen(document.getElementById("namenCode").value);
+      document.getElementById("namenCode").value = ""; document.getElementById("namenCodeBox").hidden = true;
+    } catch (e) { alert((e && e.message) || String(e)); }
+  };
+  document.getElementById("namenLoeschenBtn").onclick = () => {
+    if (!confirm("Alle Namen von diesem Gerät entfernen? Die App zeigt dann wieder Kürzel.")) return;
+    try { localStorage.removeItem(K_NAMEN); } catch (e) {}
+    if (CFG && state) { zustandLaden(); syncAnsichtErneuern(); }
+    namenAnzeigen(); renderExamList();
+  };
 }
 
 /* ---------------- Tastatur (Laptop) ----------------
@@ -3178,6 +3375,7 @@ function tastaturEinrichten() {
   window.addEventListener("pageshow", katalogAutoErneuern);
   window.addEventListener("online", katalogAutoErneuern);
   syncEinrichtenUI();
+  namenEinrichtenUI();
   tastaturEinrichten();
   loadCatalog(false);
 })();
