@@ -139,7 +139,11 @@
     "Grammar: simple past – irregular verbs, gap text, questions",
     "Writing: Our stall at the Christmas fair"
    ],
-   "art": "Arbeit"
+   "art": "Arbeit",
+   "status": "fertig",
+   "fertig_am": "01.12.2026",
+   "bewertet": 25,
+   "fehlend": 5
   },
   {
    "id": "ewh-sherlock-in-room-5d-5d",
