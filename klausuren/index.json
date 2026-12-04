@@ -160,7 +160,11 @@
     "Rules: can/can't, imperatives",
     "Writing: Sherlock in my room"
    ],
-   "art": "Arbeit"
+   "art": "Arbeit",
+   "status": "fertig",
+   "fertig_am": "03.12.2026",
+   "bewertet": 24,
+   "fehlend": 3
   },
   {
    "id": "ewh-recht-auf-heimat-d-gk-q2",
