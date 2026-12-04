@@ -772,6 +772,14 @@ function zustandLaden() {
   // dem alten Kuerzel am PC an und faende in der Kuerzel-Tabelle keinen Namen.
   const umbenannt = CFG.meta.kuerzel_umbenannt || {};
   state.students.forEach(s => { if (s.k && umbenannt[s.k]) s.k = umbenannt[s.k]; });
+  // Versehentlich geleertes Kürzel (Feld „Kürzel“ beim Bewerten): aus der
+  // Klausur wiederherstellen - sonst fehlen Name und Zuordnung bei der Auswertung.
+  const kListe = Array.isArray(CFG.meta.kuerzel) ? CFG.meta.kuerzel : [];
+  let kErsetzt = false;
+  state.students.forEach((s, i) => {
+    if (!String(s.k || "").trim() && kListe[i]) { s.k = kListe[i]; kErsetzt = true; }
+  });
+  if (kErsetzt) setTimeout(save, 0);
   state.students.forEach(s => { s.w = Object.assign({}, DEFAULT_WAHL, s.w || {}); s.p = s.p || {}; s.a = !!s.a; s.wa = !!(s.wa || s.a); abwVermerkBereinigen(s); abwPruefen(s); });
   nsArtAngleichen();
   // Namen nur zur Anzeige: aus der lokal geladenen Kürzel-Tabelle, sonst eine
