@@ -276,6 +276,76 @@ h2 .secsum{font-family:var(--mono);font-size:.8em;font-weight:400;color:var(--so
 .gradebox .next{font-family:var(--mono);font-size:13px;color:var(--mark);margin-top:6px;
   background:var(--paper);border-radius:8px;padding:6px 10px;display:inline-block}
 details.opt summary{cursor:pointer;font-size:14px;color:var(--mark);padding:4px 0}
+/* Namen: Vorname grau, Nachname dunkelrot und fett - schneller zu finden */
+.vn{color:var(--soft);font-weight:400}
+.nn{color:#9f1239;font-weight:700}
+.srow.absent .sname .nn{color:var(--soft)}
+/* Aufgaben-Randleiste beim Bewerten: iPhone senkrechte Knöpfe rechts,
+   Laptop Spalte links mit Namen und Punkten. Tipp springt zur Aufgabe. */
+.aufgRail{position:fixed;z-index:25;display:flex;flex-direction:column;gap:6px;
+  right:calc(6px + env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
+.aufgRail button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);
+  font-family:var(--mono);font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;padding:0;
+  box-shadow:0 1px 4px rgba(20,33,46,.12);display:flex;align-items:center;justify-content:center;gap:6px}
+.aufgRail button .rn{display:none}
+.aufgRail button .rp{display:none}
+.aufgRail button.part{background:#fdf0d5;border-color:#f0c48a;color:var(--warn)}
+.aufgRail button.done{background:#ecf5e1;border-color:#b7d39a;color:var(--ok)}
+.aufgRail button.cur{background:var(--mark);border-color:var(--mark);color:#fff}
+.aufgRail button.fk{color:var(--warn);border:1px dashed #e4b98a;background:#fff8f0;font-family:var(--sans);font-size:16px;position:relative}
+.aufgRail button.fk.voll::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+body.mitRail .wrap{padding-right:58px}
+@media (min-width:900px){
+  body.mitRail{padding-left:210px}
+  body.mitRail .wrap{padding-right:14px}
+  .aufgRail{left:0;right:auto;top:0;bottom:0;transform:none;width:200px;background:var(--card);
+    border-right:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 14px) 10px 14px;gap:4px;overflow-y:auto}
+  .aufgRail::before{content:"Aufgaben";font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);
+    font-weight:700;padding:0 8px 6px}
+  .aufgRail button{width:100%;height:auto;min-height:36px;padding:7px 9px;justify-content:flex-start;box-shadow:none;
+    border-color:transparent;background:none;font-family:var(--sans);font-size:13.5px;font-weight:500;text-align:left}
+  .aufgRail button .rk{font-family:var(--mono);font-weight:700;flex:none}
+  .aufgRail button .rn{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .aufgRail button .rp{display:block;flex:none;font-family:var(--mono);font-size:11px;opacity:.8}
+  .aufgRail button.part,.aufgRail button.done{background:none;border-color:transparent}
+  .aufgRail button.cur{background:var(--mark);color:#fff}
+  .aufgRail button.fk{margin-top:10px;border:1px dashed #e4b98a;background:#fff8f0;font-size:13.5px}
+  .aufgRail button.fk.voll::after{position:static;margin-left:auto}
+}
+/* Fokusschwerpunkt: Knopf unten rechts, öffnet ein Blatt von unten */
+.fokusFab{position:fixed;z-index:26;right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
+  background:var(--warn);color:#fff;border:0;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:700;
+  box-shadow:0 4px 14px rgba(20,33,46,.28);cursor:pointer;display:flex;align-items:center;gap:7px}
+.fokusFab i{width:8px;height:8px;border-radius:50%;background:#fff;display:none}
+.fokusFab.voll i{display:block}
+body.mitRail #viewBewerten{padding-bottom:70px}
+.fokusDim{position:fixed;inset:0;z-index:41;background:rgba(20,33,46,.35)}
+.fokusSheet{position:fixed;z-index:42;left:0;right:0;bottom:0;margin:0 auto;max-width:600px;background:var(--card);
+  border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);
+  padding:10px 16px calc(18px + env(safe-area-inset-bottom))}
+.fokusSheet .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.fokusSheet .kopf{display:flex;align-items:center;margin-bottom:9px}
+.fokusSheet .kopf b{font-size:15px}
+.fokusSheet .kopf button{margin-left:auto;background:none;border:0;color:var(--mark);font-size:15px;font-weight:650;cursor:pointer;padding:4px 0}
+.fokusVorschau{display:flex;align-items:center;gap:10px;cursor:pointer}
+.fokusVorschau span{flex:1;min-width:0;font-size:15px;line-height:1.4}
+.fokusVorschau span.leer{color:var(--soft)}
+/* Live-Suche in der Kursliste */
+.kursSuche{position:relative;margin-bottom:12px}
+.kursSuche input{padding-left:36px;border:2px solid var(--line)}
+.kursSuche input:focus{border-color:var(--mark);outline:0}
+.kursSuche .lupe{position:absolute;left:12px;top:12px;color:var(--soft);font-size:15px;pointer-events:none}
+.kursSuche .weg{position:absolute;right:6px;top:6px;width:34px;height:34px;border:0;background:none;
+  color:var(--soft);font-size:18px;cursor:pointer}
+.sugList{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:15;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(20,33,46,.16);overflow:hidden}
+.sugList div{display:flex;align-items:center;gap:9px;padding:10px 12px;font-size:15px;border-top:1px solid #eef1f4;cursor:pointer}
+.sugList div:first-child{border-top:0}
+.sugList div.sel{background:#eef3ff}
+.sugList div small{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--soft);flex:none}
+.sugList div.hinweis{font-size:12px;color:var(--soft);cursor:default}
+.sugList mark{background:#fde68a;color:inherit;border-radius:2px;padding:0}
+.srow.weg{opacity:.3}
 [hidden]{display:none !important}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
@@ -314,6 +384,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   </div>
   <div class="bar" id="barWrap" hidden><i id="bar"></i></div>
 </div></div>
+
+<nav class="aufgRail" id="aufgRail" aria-label="Zu Aufgabe springen" hidden></nav>
+<button type="button" class="fokusFab" id="fokusFab" hidden aria-label="Fokusschwerpunkt(e) bearbeiten"><i></i>Fokus</button>
+<div class="fokusDim" id="fokusDim" hidden></div>
+<div class="fokusSheet" id="fokusSheet" role="dialog" aria-label="Fokusschwerpunkt(e)" hidden>
+  <div class="grab"></div>
+  <div class="kopf"><b>Fokusschwerpunkt(e)</b><button type="button" id="fokusFertig">Fertig</button></div>
+  <textarea id="fokusInput" style="font-family:inherit;font-size:16px" placeholder="z. B. Sprachrichtigkeit (Grammatik), Belegtechnik"></textarea>
+  <p class="muted" style="margin:7px 0 0">Diktieren geht: Mikrofon auf der Tastatur antippen. Wird sofort gespeichert.</p>
+</div>
 
 <div class="wrap">
   <div class="alert" id="storageAlert" hidden></div>
@@ -379,6 +459,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   </section>
 
   <section id="viewKurs" hidden>
+    <div class="kursSuche" id="kursSucheBox">
+      <span class="lupe" aria-hidden="true">🔍</span>
+      <input type="text" id="kursSuche" placeholder="Name suchen …" autocomplete="off" autocorrect="off"
+        autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Name suchen" aria-autocomplete="list">
+      <button type="button" class="weg" id="kursSucheWeg" aria-label="Suche leeren" hidden>✕</button>
+      <div class="sugList" id="kursSucheListe" role="listbox" hidden></div>
+    </div>
     <div class="card" id="schwelleCard" hidden>
       <div class="seg" id="schwelleSeg">
         <button type="button" data-schwelle="0.5" aria-pressed="false">Defizitschwelle 50 %</button>
@@ -427,9 +514,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     </div>
     <div id="sections"></div>
     <h2>Fokusschwerpunkt(e)</h2>
-    <div class="card">
-      <p class="muted" style="margin:0 0 9px">Diktieren geht: Mikrofon auf der Tastatur antippen.</p>
-      <textarea id="fokusInput" style="font-family:inherit;font-size:16px" placeholder="z. B. Sprachrichtigkeit (Grammatik), Belegtechnik"></textarea>
+    <div class="card fokusVorschau" id="fokusVorschau">
+      <span id="fokusVorschauText"></span>
+      <button class="btn" type="button" style="flex:none">Bearbeiten</button>
     </div>
     <div class="card" id="abwBox" hidden style="border-color:#c00000">
       <h3 style="margin:0 0 6px" id="abwTitel"></h3>
@@ -1166,8 +1253,9 @@ function studentRow(i) {
     save(); renderKurs(); renderHead(); refreshNachschriftenBadge();
   });
   const nameEl = row.querySelector(".sname");
+  row.dataset.i = i;
   if (person) {
-    nameEl.textContent = personName(person);
+    nameEl.innerHTML = personNameHtml(person);
     const small = document.createElement("small"); small.textContent = st.k || person.k;
     nameEl.appendChild(small);
   } else { nameEl.textContent = st.k || "—"; }
@@ -1230,6 +1318,7 @@ function renderKurs() {
   document.getElementById("missInfo").textContent =
     state.students.length + " Arbeiten · " + fertigN + " fertig · " + fehlt + " fehlend";
   renderTausch();
+  if (document.getElementById("kursSuche").value) sucheAktualisieren();
 }
 
 /* ---------------- Punkte tauschen / uebertragen ----------------
@@ -1424,7 +1513,7 @@ function weiterScrollen(taps, verzoegerung) {
     const crit = taps.closest(".crit");
     const alle = Array.from(document.querySelectorAll("#sections .crit"));
     const ziel = alle[alle.indexOf(crit) + 1] ||
-      document.getElementById("fokusInput").closest(".card").previousElementSibling;
+      document.getElementById("fokusVorschau").previousElementSibling;
     if (!ziel || !document.body.contains(taps)) return;
     const kopf = document.querySelector(".top").getBoundingClientRect().height;
     const y = ziel.getBoundingClientRect().top + window.scrollY - kopf - 10;
@@ -1559,12 +1648,14 @@ function renderBewerten() {
   const st = state.students[idx];
   document.getElementById("kuerzelInput").value = st.k || "";
   const person = kursliste[idx];
-  document.getElementById("klarname").textContent = person ? personName(person) : "";
+  document.getElementById("klarname").innerHTML = person ? personNameHtml(person) : "";
   document.getElementById("fokusInput").value = st.f || "";
+  fokusAnzeigen();
   const host = document.getElementById("sections");
   host.innerHTML = "";
   CFG.sections.forEach(sec => {
     const h = document.createElement("h2");
+    h.dataset.aufg = sec.key;
     h.textContent = sec.titel + " ";
     const hs = document.createElement("span");
     hs.className = "secsum"; hs.dataset.sec = sec.key;
@@ -1733,12 +1824,13 @@ function renderHead() {
     document.getElementById("ctxJump").hidden = true;
     document.getElementById("ctxTitle").textContent =
       view === "klausuren" ? "Leistungsüberprüfungen" : (view === "kurs" ? "Kursliste" : "Sichern");
+    renderRail();
     return;
   }
   const st = state.students[idx], pts = total(st), g = noteFuer(st), pr = filled(st);
   const person = kursliste[idx];
-  document.getElementById("ctxTitle").textContent =
-    (idx + 1) + "/" + state.students.length + " · " + (person ? personName(person) : (st.k || "—"));
+  document.getElementById("ctxTitle").innerHTML =
+    (idx + 1) + "/" + state.students.length + " · " + (person ? personNameHtml(person) : escHtml(st.k || "—"));
   document.getElementById("pts").textContent = fmtP(pts);
   document.getElementById("noteWord").textContent = pr.n ? g.kurz : "–";
   document.getElementById("notePts").textContent = istProzentual() ? "" : (pr.n ? (g.np + " P.") : "–");
@@ -1756,6 +1848,139 @@ function renderHead() {
   offenBtn.setAttribute("aria-label", "Zum nächsten nicht bewerteten Kriterium (" + offenN + " offen)");
   document.getElementById("ctxJump").hidden = false;
   sprungPfeil();
+  renderRail();
+}
+
+/* ---------------- Aufgaben-Randleiste ----------------
+   Je Abschnitt (CFG.sections) ein Knopf: Tipp springt zur Überschrift.
+   Farbe = Stand (grün vollständig, orange angefangen, blau = gerade im
+   Blick). Letzter Knopf öffnet den Fokusschwerpunkt. Am Laptop (≥ 900 px)
+   eine Spalte links mit Namen und Punkten, sonst Knöpfe am rechten Rand. */
+// Kurzbezeichnung je Abschnitt: Aufgabennummer aus dem Titel, sonst
+// fortlaufend; Darstellungsleistung „DL“ (bei mehreren DL1, DL2 …).
+function railKurz() {
+  const istDl = s => s.art === "darstellung" || (!s.art && /^darstellung/i.test(s.titel || ""));
+  const nDl = CFG.sections.filter(istDl).length;
+  let inh = 0, dl = 0;
+  return CFG.sections.map(sec => {
+    if (istDl(sec)) { dl++; return nDl > 1 ? "DL" + dl : "DL"; }
+    inh++;
+    const m = /^\s*(?:Aufgabe|Task|Teilaufgabe|Teil|Part)?\s*([0-9]+[a-z]?|[IVX]+)\b/i.exec(sec.titel || "");
+    return m ? m[1] : String(inh);
+  });
+}
+function railName(sec) {
+  let t = (sec.titel || "").replace(/\s*\(\s*\d+([.,]\d+)?\s*Punkte?\s*\)\s*$/, "");
+  t = t.replace(/^\s*(?:Aufgabe|Task|Teilaufgabe|Teil|Part)?\s*([0-9]+[a-z]?|[IVX]+)\b\s*[–:.\-·]?\s*/i, "");
+  // „Inhaltliche Leistung – Sprachmittlung“: der Teil nach dem Strich unterscheidet
+  const m = /^(Inhaltliche Leistung|Darstellungsleistung[^–]*?)\s+[–-]\s+(.+)$/i.exec(t.trim());
+  if (m) t = m[2];
+  return t.trim() || sec.titel || "";
+}
+function railStand(st, sec, aktiv) {
+  let n = 0, of = 0;
+  sec.groups.forEach((grp, gi) => {
+    const gkey = sec.key + ":" + gi;
+    ALL.forEach(c => {
+      if (c.gkey !== gkey || c.reserve || !aktiv.has(c.field)) return;
+      of++; if (typeof st.p[c.field] === "number") n++;
+    });
+  });
+  return { n, of };
+}
+function railAktuell() {
+  const hs = Array.from(document.querySelectorAll("#sections h2[data-aufg]"));
+  if (!hs.length) return null;
+  const kopf = document.querySelector(".top").getBoundingClientRect().height;
+  if (amEnde()) return hs[hs.length - 1].dataset.aufg;
+  let cur = hs[0].dataset.aufg;
+  hs.forEach(h => { if (h.getBoundingClientRect().top <= kopf + 60) cur = h.dataset.aufg; });
+  return cur;
+}
+function renderRail() {
+  const rail = document.getElementById("aufgRail"), fab = document.getElementById("fokusFab");
+  const an = view === "bewerten" && !!CFG && !!state;
+  rail.hidden = !an || CFG.sections.length < 2;
+  fab.hidden = !an;
+  document.body.classList.toggle("mitRail", an);
+  if (!an) { fokusSchliessen(); return; }
+  const st = state.students[idx], aktiv = activeFields(st);
+  if (!rail.hidden) {
+    rail.innerHTML = "";
+    const kurz = railKurz();
+    CFG.sections.forEach((sec, i) => {
+      const s = railStand(st, sec, aktiv);
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.aufg = sec.key;
+      b.className = st.a ? "" : (s.of && s.n === s.of ? "done" : (s.n ? "part" : ""));
+      b.innerHTML = '<span class="rk"></span><span class="rn"></span><span class="rp"></span>';
+      b.querySelector(".rk").textContent = kurz[i];
+      b.querySelector(".rn").textContent = railName(sec);
+      b.querySelector(".rp").textContent = fmtP(sectionTotal(st, sec, aktiv)) + "/" + fmtP(sec.max);
+      b.title = sec.titel;
+      b.setAttribute("aria-label", sec.titel);
+      b.onclick = () => zuAufgabe(sec.key);
+      rail.appendChild(b);
+    });
+    const f = document.createElement("button");
+    f.type = "button"; f.className = "fk";
+    f.innerHTML = '<span class="rk">✎</span><span class="rn">Fokus</span>';
+    f.setAttribute("aria-label", "Fokusschwerpunkt(e) bearbeiten");
+    f.onclick = fokusOeffnen;
+    rail.appendChild(f);
+  }
+  fokusAnzeigen();
+  railMarkieren();
+}
+function railMarkieren() {
+  const rail = document.getElementById("aufgRail");
+  if (rail.hidden) return;
+  const cur = railAktuell();
+  rail.querySelectorAll("button[data-aufg]").forEach(b => b.classList.toggle("cur", b.dataset.aufg === cur));
+}
+function zuAufgabe(key) {
+  const h = document.querySelector('#sections h2[data-aufg="' + key + '"]');
+  if (!h) return;
+  clearTimeout(scrollTimer);
+  const kopf = document.querySelector(".top").getBoundingClientRect().height;
+  const y = h.getBoundingClientRect().top + window.scrollY - kopf - 8;
+  window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+}
+
+/* ---------------- Fokusschwerpunkt-Blatt ---------------- */
+function fokusAnzeigen() {
+  if (!state || !state.students[idx]) return;
+  const t = String(state.students[idx].f || "").trim();
+  document.getElementById("fokusFab").classList.toggle("voll", !!t);
+  const fk = document.querySelector("#aufgRail .fk");
+  if (fk) fk.classList.toggle("voll", !!t);
+  const v = document.getElementById("fokusVorschauText");
+  v.textContent = t || "Noch nichts eingetragen";
+  v.classList.toggle("leer", !t);
+}
+function fokusLage() {
+  // iPhone: Blatt über der Bildschirmtastatur halten
+  const sh = document.getElementById("fokusSheet"), vv = window.visualViewport;
+  if (sh.hidden || !vv) return;
+  sh.style.bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px";
+}
+function fokusOeffnen() {
+  if (!state) return;
+  document.getElementById("fokusDim").hidden = false;
+  document.getElementById("fokusSheet").hidden = false;
+  const ta = document.getElementById("fokusInput");
+  ta.value = state.students[idx].f || "";
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  fokusLage();
+}
+function fokusSchliessen() {
+  const sh = document.getElementById("fokusSheet");
+  if (sh.hidden) return;
+  document.getElementById("fokusInput").blur();
+  sh.hidden = true; sh.style.bottom = "";
+  document.getElementById("fokusDim").hidden = true;
+  fokusAnzeigen();
 }
 // Knopf "x offen" in der Kopfzeile: springt zum naechsten noch nicht
 // bewerteten Kriterium unterhalb der aktuellen Position, am Ende wieder zum
@@ -3202,6 +3427,106 @@ function nameZu(kurs, kuerzel) {
 }
 // Überall gleich angezeigt: „Vorname Nachname“, ohne geladene Namen das Kürzel
 function personName(p) { return ((p.vor || "") + " " + (p.nach || "")).trim(); }
+// Vorname grau, Nachname dunkelrot und fett (Klassen .vn/.nn)
+function personNameHtml(p, q) {
+  const teil = (t, cls) => t ? '<span class="' + cls + '">' + sucheMarkieren(String(t), q) + '</span>' : "";
+  return [teil(p.vor, "vn"), teil(p.nach, "nn")].filter(Boolean).join(" ");
+}
+
+/* ---------------- Live-Suche in der Kursliste ----------------
+   Ab dem ersten Buchstaben Vorschläge aus Vor-, Nachname und Kürzel
+   (Wortanfang zuerst), Treffer markiert. Tipp/Enter öffnet die Arbeit,
+   ↑/↓ wählt, Esc leert. Die Liste darunter blendet Nicht-Treffer ab.
+   Am Laptop springt „/“ ins Suchfeld. Gesucht wird nur auf dem Gerät. */
+function sucheNorm(t) {
+  return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
+}
+function sucheMarkieren(t, q) {
+  if (!q) return escHtml(t);
+  // Position im normalisierten Text = Position im Original, solange
+  // Akzente nur entfernt werden; ß→ss verschiebt, dann ohne Markierung.
+  const n = sucheNorm(t);
+  if (n.length !== t.length) return escHtml(t);
+  const p = n.indexOf(q);
+  if (p < 0) return escHtml(t);
+  return escHtml(t.slice(0, p)) + "<mark>" + escHtml(t.slice(p, p + q.length)) + "</mark>" + escHtml(t.slice(p + q.length));
+}
+let sucheTreffer = [], sucheSel = 0;
+function sucheRang(i, q) {
+  const st = state.students[i], p = kursliste[i];
+  const felder = p ? [p.vor, p.nach, st.k || p.k] : [st.k];
+  let best = 9;
+  felder.forEach(f => {
+    const n = sucheNorm(f);
+    if (!n) return;
+    if (n.indexOf(q) === 0) best = Math.min(best, 0);
+    else if (n.split(/[\s\-]+/).some(w => w.indexOf(q) === 0)) best = Math.min(best, 1);
+    else if (n.indexOf(q) > 0) best = Math.min(best, 2);
+  });
+  if (best === 9 && p && sucheNorm(personName(p)).indexOf(q) >= 0) best = 3;
+  return best;
+}
+function sucheAktualisieren() {
+  const inp = document.getElementById("kursSuche");
+  const q = sucheNorm(inp.value.trim());
+  const liste = document.getElementById("kursSucheListe");
+  document.getElementById("kursSucheWeg").hidden = !inp.value;
+  document.querySelectorAll("#studentList .srow").forEach(r => r.classList.remove("weg"));
+  if (!q || !state) { liste.hidden = true; sucheTreffer = []; return; }
+  sucheTreffer = state.students.map((st, i) => ({ i, r: sucheRang(i, q) }))
+    .filter(x => x.r < 9)
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map(x => x.i);
+  const treffer = new Set(sucheTreffer);
+  document.querySelectorAll("#studentList .srow").forEach(r => {
+    r.classList.toggle("weg", !treffer.has(Number(r.dataset.i)));
+  });
+  sucheSel = Math.min(sucheSel, Math.max(0, sucheTreffer.length - 1));
+  liste.innerHTML = "";
+  if (!sucheTreffer.length) {
+    const d = document.createElement("div"); d.className = "hinweis"; d.textContent = "Kein Treffer";
+    liste.appendChild(d); liste.hidden = false; return;
+  }
+  sucheTreffer.slice(0, 8).forEach((i, n) => {
+    const st = state.students[i], p = kursliste[i], pr = filled(st);
+    const done = pr.of > 0 && pr.n === pr.of;
+    const d = document.createElement("div");
+    d.setAttribute("role", "option");
+    if (n === sucheSel) d.className = "sel";
+    d.innerHTML = (p ? personNameHtml(p, q) + ' <small style="margin-left:0">' + escHtml(String(st.k || p.k || "")) + "</small>"
+      : '<span class="nn">' + sucheMarkieren(String(st.k || "—"), q) + "</span>");
+    const s = document.createElement("small");
+    s.textContent = st.a ? "fehlt" : (pr.n ? (done ? fmtP(total(st)) + " · " + noteFuer(st).kurz : pr.n + "/" + pr.of) : "offen");
+    d.appendChild(s);
+    d.addEventListener("mousedown", e => e.preventDefault());   // Fokus nicht verlieren
+    d.onclick = () => sucheOeffnen(i);
+    liste.appendChild(d);
+  });
+  liste.hidden = false;
+}
+function sucheOeffnen(i) {
+  sucheLeeren();
+  idx = i; setView("bewerten");
+}
+function sucheLeeren() {
+  const inp = document.getElementById("kursSuche");
+  inp.value = ""; sucheSel = 0; inp.blur();
+  sucheAktualisieren();
+}
+function sucheEinrichten() {
+  const inp = document.getElementById("kursSuche");
+  inp.addEventListener("input", () => { sucheSel = 0; sucheAktualisieren(); });
+  inp.addEventListener("focus", sucheAktualisieren);
+  inp.addEventListener("blur", () => setTimeout(() => { document.getElementById("kursSucheListe").hidden = true; }, 150));
+  inp.addEventListener("keydown", e => {
+    const n = Math.min(sucheTreffer.length, 8);
+    if (e.key === "ArrowDown" && n) { sucheSel = (sucheSel + 1) % n; sucheAktualisieren(); e.preventDefault(); }
+    else if (e.key === "ArrowUp" && n) { sucheSel = (sucheSel - 1 + n) % n; sucheAktualisieren(); e.preventDefault(); }
+    else if (e.key === "Enter" && n) { sucheOeffnen(sucheTreffer[sucheSel]); e.preventDefault(); }
+    else if (e.key === "Escape") { sucheLeeren(); e.preventDefault(); }
+  });
+  document.getElementById("kursSucheWeg").onclick = sucheLeeren;
+}
 function anzeigeName(kurs, k) { const n = nameZu(kurs, k); return n ? personName(n) : (k || ""); }
 // Für die geöffnete Klausur: Liste je Arbeit (über das Kürzel), sonst null
 function namenListe(kurs, students) {
@@ -3279,9 +3604,13 @@ function namenEinrichtenUI() {
    ← / → blättern zwischen den Arbeiten, solange kein Eingabefeld aktiv ist. */
 function tastaturEinrichten() {
   document.addEventListener("keydown", e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || view !== "bewerten" || !state) return;
+    if (e.key === "Escape" && !document.getElementById("fokusSheet").hidden) { fokusSchliessen(); e.preventDefault(); return; }
+    if (e.altKey || e.ctrlKey || e.metaKey || !state) return;
     const ae = document.activeElement;
     if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT")) return;
+    if (view === "kurs" && e.key === "/") { document.getElementById("kursSuche").focus(); e.preventDefault(); return; }
+    if (view !== "bewerten") return;
+    if (e.key === "f" || e.key === "F") { fokusOeffnen(); e.preventDefault(); return; }
     if (e.key === "ArrowLeft" && idx > 0) { idx--; setView("bewerten"); e.preventDefault(); }
     else if (e.key === "ArrowRight" && idx < state.students.length - 1) { idx++; setView("bewerten"); e.preventDefault(); }
   });
@@ -3337,7 +3666,18 @@ function tastaturEinrichten() {
     st.a = false; st.ng = true; st.nsart = "gleich"; save(); refreshNachschriftenBadge(); setView("bewerten");
   };
   document.getElementById("kuerzelInput").addEventListener("input", e => { state.students[idx].k = e.target.value; save(); renderHead(); });
-  document.getElementById("fokusInput").addEventListener("input", e => { state.students[idx].f = e.target.value; save(); });
+  document.getElementById("fokusInput").addEventListener("input", e => { state.students[idx].f = e.target.value; save(); fokusAnzeigen(); });
+  document.getElementById("fokusFab").onclick = fokusOeffnen;
+  document.getElementById("fokusVorschau").onclick = fokusOeffnen;
+  document.getElementById("fokusDim").onclick = fokusSchliessen;
+  document.getElementById("fokusFertig").onclick = fokusSchliessen;
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fokusLage);
+    window.visualViewport.addEventListener("scroll", fokusLage);
+  }
+  window.addEventListener("scroll", railMarkieren, { passive: true });
+  window.addEventListener("resize", railMarkieren);
+  sucheEinrichten();
 
   document.getElementById("schwelleSeg").querySelectorAll("button[data-schwelle]").forEach(b => {
     b.addEventListener("click", () => schwelleSetzen(parseFloat(b.dataset.schwelle)));
