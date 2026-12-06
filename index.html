@@ -759,11 +759,16 @@ function activate(cfg, openIdx) {
 // beim Oeffnen (activate) und wenn der Abgleich einen neueren Stand vom
 // anderen Geraet eingespielt hat (syncAnwenden).
 function zustandLaden() {
-  state = lsGet(K_DATA(CFG.meta.storage_id)) || freshState(CFG.meta.n_students || 30);
-  if (!state.students || !state.students.length) state = freshState(CFG.meta.n_students || 30);
+  // Nachschrift mit automatischer Kuerzelliste (meta.kuerzel_auto): Wer
+  // nachschreibt, ergibt sich aus den "fehlt"-Markierungen der Erstschrift
+  // (siehe nsSchuelerAbgleichen) - keine feste Anzahl aus der Config.
+  const nsAuto = !!(CFG.meta.nachschrift_von && CFG.meta.kuerzel_auto);
+  const nStart = nsAuto ? 0 : (CFG.meta.n_students || 30);
+  state = lsGet(K_DATA(CFG.meta.storage_id)) || freshState(nStart);
+  if (!state.students || (!state.students.length && !nsAuto)) state = freshState(nStart);
   // Nachtraeglich ergaenzte Kuerzel (Config mit mehr Schueler*innen als der
   // gespeicherte Stand): fehlende Arbeiten hinten anhaengen, nichts verwerfen.
-  for (let i = state.students.length; i < (CFG.meta.n_students || 0); i++) state.students.push(blankStudent(i));
+  if (!nsAuto) for (let i = state.students.length; i < (CFG.meta.n_students || 0); i++) state.students.push(blankStudent(i));
   // "wa" (war abwesend): bleibt dauerhaft gesetzt, auch nach "Freischalten" -
   // damit jemand, der urspruenglich fehlte und spaeter nachgeschrieben hat,
   // in der Fehlend-Uebersicht sichtbar bleibt statt spurlos zu verschwinden.
@@ -774,7 +779,7 @@ function zustandLaden() {
   state.students.forEach(s => { if (s.k && umbenannt[s.k]) s.k = umbenannt[s.k]; });
   // Versehentlich geleertes Kürzel (Feld „Kürzel“ beim Bewerten): aus der
   // Klausur wiederherstellen - sonst fehlen Name und Zuordnung bei der Auswertung.
-  const kListe = Array.isArray(CFG.meta.kuerzel) ? CFG.meta.kuerzel : [];
+  const kListe = (!nsAuto && Array.isArray(CFG.meta.kuerzel)) ? CFG.meta.kuerzel : [];
   let kErsetzt = false;
   state.students.forEach((s, i) => {
     if (!String(s.k || "").trim() && kListe[i]) { s.k = kListe[i]; kErsetzt = true; }
@@ -782,6 +787,7 @@ function zustandLaden() {
   if (kErsetzt) setTimeout(save, 0);
   state.students.forEach(s => { s.w = Object.assign({}, DEFAULT_WAHL, s.w || {}); s.p = s.p || {}; s.a = !!s.a; s.wa = !!(s.wa || s.a); abwVermerkBereinigen(s); abwPruefen(s); });
   nsArtAngleichen();
+  if (nsAuto) nsSchuelerAbgleichen();
   // Namen nur zur Anzeige: aus der lokal geladenen Kürzel-Tabelle, sonst eine
   // alte, noch auf dem Gerät liegende Kursliste
   kursliste = namenListe(CFG.meta.kurs, state.students) || lsGet(K_KURS(CFG.meta.kurs)) || [];
@@ -1007,6 +1013,38 @@ function missRowEl(e, a, onToggle) {
 // Eigene Nachschrift-Klausuren (meta.nachschrift_von) zu einer Klausur.
 function nachschriftKlausuren(id) {
   return catalog.filter(x => x.nachschrift_von === id);
+}
+// Nachschrift mit automatischer Kuerzelliste (Katalog "kuerzel_auto"): Wer in
+// der Erstschrift "fehlt" hat, wird ihr automatisch zugeordnet ("andere
+// Arbeit") und steht dort zum Bewerten bereit - ohne dass jemand die Kuerzel
+// eintraegt. Solange niemand fehlt, erscheint sie nirgends.
+function nsIstAuto(x) { return !!(x && x.kuerzel_auto); }
+// Kuerzel der Nachschreibenden aus dem Stand der Erstschrift (null: dieser
+// Stand liegt auf dem Geraet nicht vor).
+function nsAutoKuerzel(ns) {
+  const orig = catalog.find(x => x.id === ns.nachschrift_von);
+  const data = orig ? examData(orig) : null;
+  if (!data || !data.students) return null;
+  return data.students.filter(st => st.k && st.wa && st.nsart === "anders").map(st => st.k);
+}
+function nsKuerzelVon(ns) {
+  if (nsIstAuto(ns)) return nsAutoKuerzel(ns) || [];
+  return Array.isArray(ns.kuerzel) ? ns.kuerzel : [];
+}
+// Geoeffnete Nachschrift mit automatischer Kuerzelliste: neue Fehlende hinten
+// anhaengen; wer nicht mehr fehlt und noch keine Punkte hat, faellt heraus.
+// Bewertete Arbeiten bleiben immer stehen.
+function nsSchuelerAbgleichen() {
+  const liste = nsAutoKuerzel({ nachschrift_von: CFG.meta.nachschrift_von });
+  if (!liste) return;
+  const hatPunkte = s => Object.keys(s.p || {}).some(f => typeof s.p[f] === "number");
+  const vorher = JSON.stringify(state.students.map(s => s.k));
+  state.students = state.students.filter(s => liste.indexOf(s.k) >= 0 || hatPunkte(s));
+  liste.forEach(k => {
+    if (!state.students.some(s => s.k === k))
+      state.students.push({ k, p: {}, w: Object.assign({}, DEFAULT_WAHL), f: "", a: false, wa: false, ab: 0 });
+  });
+  if (JSON.stringify(state.students.map(s => s.k)) !== vorher) setTimeout(save, 0);
 }
 // "DD.MM.YYYY" -> "YYYY-MM-DD", damit Datumsstrings sich als Text sortieren
 // lassen (siehe nachschreibListe()).
@@ -1258,6 +1296,7 @@ function studentRow(i) {
     // "hat gefehlt". Nachgeschrieben wird ueber "Freischalten" bzw. "gleiche Arbeit".
     if (st.a) st.wa = true;
     else { delete st.wa; delete st.ng; delete st.nsart; delete st.nm; }
+    nsArtAngleichen();
     save(); renderKurs(); renderHead(); refreshNachschriftenBadge();
   });
   const nameEl = row.querySelector(".sname");
@@ -2194,7 +2233,8 @@ function renderAbgeschlossen() {
           const z = document.createElement("div");
           z.className = "abgNs";
           const t = document.createElement("span");
-          const kz = Array.isArray(ns.kuerzel) && ns.kuerzel.length ? ns.kuerzel.map(k => anzeigeName(ns.kurs, k)).join(", ") : ns.titel;
+          const kzListe = nsKuerzelVon(ns);
+          const kz = kzListe.length ? kzListe.map(k => anzeigeName(ns.kurs, k)).join(", ") : ns.titel;
           t.textContent = "Nachschrift " + kz + (ns.fertig_am ? " · fertig " + ns.fertig_am : "");
           const b = document.createElement("button");
           b.type = "button"; b.className = "btn quiet"; b.textContent = "Öffnen";
@@ -2416,13 +2456,19 @@ function nsKlausurFuer(orig, k) {
 function nsArtAngleichen() {
   catalog.forEach(e => {
     if (e.nachschrift_von) return;
-    const ns = nachschriftKlausuren(e.id).filter(x => Array.isArray(x.kuerzel));
-    if (!ns.length) return;
+    const alleNs = nachschriftKlausuren(e.id);
+    const ns = alleNs.filter(x => Array.isArray(x.kuerzel) && !nsIstAuto(x));
+    const auto = alleNs.some(nsIstAuto);
+    if (!ns.length && !auto) return;
     const offen = CFG && state && CFG.meta.storage_id === e.id;
     const data = offen ? state : lsGet(K_DATA(e.id));
     if (!data || !data.students) return;
     let geaendert = false;
     data.students.forEach(st => {
+      // Gibt es eine Nachschrift mit automatischer Kuerzelliste, ist jede neu
+      // als fehlend markierte Arbeit sofort dort freigeschaltet. "gleiche
+      // Arbeit" laesst sich danach weiterhin von Hand waehlen.
+      if (auto && st.a && !st.nsart && !st.ng) { st.nsart = "anders"; st.wa = true; geaendert = true; return; }
       if (!st.k || !ns.some(x => x.kuerzel.indexOf(st.k) >= 0)) return;
       if (st.nsart === "anders" || !(st.nsart === "gleich" || st.ng)) return;
       if (Object.keys(st.p || {}).some(f => typeof st.p[f] === "number")) return;
@@ -2500,7 +2546,7 @@ function ersteOffeneArbeit(e) {
 }
 function renderNsBereich() {
   const wrap = document.getElementById("nsWrap"), host = document.getElementById("nsList");
-  const klausuren = catalog.filter(e => e.nachschrift_von && !istFertig(e));
+  const klausuren = catalog.filter(e => e.nachschrift_von && !istFertig(e) && (!nsIstAuto(e) || nsKuerzelVon(e).length));
   const fehlend = nsFehlendeArbeiten();
   const einzeln = nsOffeneArbeiten();
   const offen = nsUnentschieden();
@@ -2543,7 +2589,8 @@ function renderNsBereich() {
     const orig = catalog.find(x => x.id === e.nachschrift_von);
     const art = artWort(orig || e);
     const pr = examProgress(e);
-    const kuerzel = Array.isArray(e.kuerzel) && e.kuerzel.length ? e.kuerzel.map(k => anzeigeName(e.kurs, k)).join(", ") + " · " : "";
+    const kzListe = nsKuerzelVon(e);
+    const kuerzel = kzListe.length ? kzListe.map(k => anzeigeName(e.kurs, k)).join(", ") + " · " : "";
     const row = nsKachel(pr && (pr.fertig || pr.begonnen) ? "st-part" : "st-ns",
       flagge(e) + kuerzel + "Nachschrift zur " + art + " am " + (orig ? orig.datum : e.datum) +
         " · veränderte " + art,
