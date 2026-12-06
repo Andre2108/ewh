@@ -197,6 +197,27 @@
     "Mediation: E-Mail – Umbenennung der Berliner Mohrenstraße nach Anton Wilhelm Amo"
    ],
    "art": "Klausur"
+  },
+  {
+   "id": "ewh-if-we-must-die-e-lk-q1",
+   "titel": "If We Must Die (Nachschrift Klausur Nr. 2)",
+   "kurs": "E LK Q1",
+   "datum": "08.12.2026",
+   "fach": "Englisch",
+   "file": "klausuren/ewh-if-we-must-die-e-lk-q1.json",
+   "oberthema": "Claude McKay, „If We Must Die“ – The African American Experience",
+   "inhalte": [
+    "Comprehension: Gedicht zusammenfassen",
+    "Analysis: form, imagery, stylistic devices",
+    "Comment: Trump zum Smithsonian – Erinnern an die Sklaverei (Sklaverei bis heute)",
+    "Mediation: E-Mail – schwarze GIs und ihre Kinder im Nachkriegsdeutschland"
+   ],
+   "nachschrift_von": "ewh-sympathy-e-lk-q1",
+   "kuerzel": [
+    "DD",
+    "PN"
+   ],
+   "art": "Klausur"
   }
  ]
 }
