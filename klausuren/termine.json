@@ -2,24 +2,6 @@
  "hinweis": "automatisch aus dem Notenheft (klausurtermine.py) – nur Datum, Kurs, Art",
  "termine": [
   {
-   "id": "imp-p-28810189",
-   "datum": "05.10.2026",
-   "art": "Klausur",
-   "kurs": "D GK Q2",
-   "fach": "Deutsch",
-   "schluessel": "q2|deutsch|gk",
-   "klausur": "ewh-heimsuchung-tuchfabrikant-d-gk-q2"
-  },
-  {
-   "id": "imp-p-95d72ee0",
-   "datum": "06.10.2026",
-   "art": "Klassenarbeit",
-   "kurs": "E-6c",
-   "fach": "Englisch",
-   "schluessel": "6c|englisch|",
-   "klausur": "ewh-its-my-party-6c"
-  },
-  {
    "id": "imp-p-a6afa16f",
    "datum": "12.10.2026",
    "art": "Klassenarbeit",
