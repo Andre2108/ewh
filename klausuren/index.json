@@ -218,6 +218,22 @@
     "PN"
    ],
    "art": "Klausur"
+  },
+  {
+   "id": "ewh-fabeln-6c",
+   "titel": "Fabeln – Vom inneren Monolog zur Fabel (2. Deutscharbeit)",
+   "kurs": "D-6c",
+   "datum": "09.12.2026",
+   "fach": "Deutsch",
+   "file": "klausuren/ewh-fabeln-6c.json",
+   "oberthema": "Fabeln – Der Fuchs und der Storch",
+   "inhalte": [
+    "Gestaltungselemente der Fabel (Präsens, ganze Sätze)",
+    "Spieler und Gegenspieler mit Belegen",
+    "Stellungnahme: zwei Sichtweisen abwägen",
+    "Aus einem inneren Monolog eine Fabel schreiben"
+   ],
+   "art": "Arbeit"
   }
  ]
 }
