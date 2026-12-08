@@ -2245,16 +2245,13 @@ function renderNav() {
 }
 function navUebersicht(nav) {
   const offenJe = k => catalog.filter(e => e.kurs === k && !istFertig(e) && !e.nachschrift_von).length;
+  // Immer dieselben Einträge in derselben Reihenfolge - nichts kommt je nach
+  // Filter oder geöffneter Arbeit hinzu oder fällt weg, damit die Leiste beim
+  // Durchklicken still steht. Zahlen gelten immer für alle Kurse.
   navKnopf(nav, { text: "Übersicht", an: view === "klausuren" && !kursFilter, click: () => kursFilterSetzen(null) });
-  if (!document.getElementById("baldWrap").hidden || view !== "klausuren")
-    navKnopf(nav, { text: "Bald anstehend", click: () => zurUebersicht(() => abschnittZeigen("baldWrap")) });
-  navKnopf(nav, { text: "Nachschriften", p: kpiNs ? String(kpiNs) : "", pRot: true,
+  navKnopf(nav, { text: "Bald anstehend", click: () => zurUebersicht(() => abschnittZeigen("baldWrap")) });
+  navKnopf(nav, { text: "Nachschriften", p: nsAlle ? String(nsAlle) : "", pRot: true,
                   click: () => zurUebersicht(() => abschnittZeigen("nsWrap")) });
-  if (CFG && view !== "klausuren") {
-    navGruppe(nav, "Geöffnet");
-    navKnopf(nav, { text: CFG.meta.exam_title, farbe: kursFarbe(CFG.meta.kurs), an: true, title: CFG.meta.kurs,
-                    click: () => setView("bewerten") });
-  }
   const kurse = alleKurse();
   ["Sek I", "Sek II"].forEach(sek => {
     const liste = kurse.filter(k => kursInfo(k).sek === sek);
@@ -2670,7 +2667,7 @@ function renderExamList() {
   refreshNachschriftenBadge();
 }
 // Kennzahlen über den Kacheln: was ist noch zu tun?
-let kpiNs = 0, kpiTermin = null;
+let kpiNs = 0, nsAlle = 0, kpiTermin = null;
 function renderKennzahlen(offen) {
   const host = document.getElementById("kpis");
   if (!host) return;
@@ -2982,7 +2979,7 @@ function renderNsBereich() {
   const einzeln = nsOffeneArbeiten();
   const offen = nsUnentschieden();
   host.innerHTML = "";
-  kpiNs = 0;
+  kpiNs = 0; nsAlle = 0;
   wrap.hidden = !klausuren.length && !fehlend.length && !einzeln.length && !offen.length;
   if (wrap.hidden) return;
   // Kacheln erst sammeln, dann nach Kurs gruppiert mit farbigem Kasten ausgeben
@@ -3045,6 +3042,7 @@ function renderNsBereich() {
   const kurse = [];
   kacheln.forEach(x => { if (imFilter(x.kurs) && kurse.indexOf(x.kurs) < 0) kurse.push(x.kurs); });
   kpiNs = kacheln.filter(x => imFilter(x.kurs)).length;
+  nsAlle = kacheln.length;
   if (!kurse.length) { wrap.hidden = true; return; }
   kurse.sort(kursVergleich).forEach(k => {
     const h = document.createElement("div");
