@@ -2854,7 +2854,7 @@ function notenheftDaten() {
     const pr = filled(st);
     if (!pr.of || pr.n < pr.of) { if (pr.n) offen++; return; }
     const e = { k: st.k, note: noteFuer(st).kurz };
-    if (st.f && String(st.f).trim()) e.fokus = String(st.f).trim().slice(0, 300);
+    if (st.f && String(st.f).trim()) e.fokus = String(st.f).trim().slice(0, 1000);
     ergebnisse.push(e);
   });
   const orig = CFG.meta.nachschrift_von || null;
