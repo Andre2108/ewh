@@ -368,6 +368,21 @@ h2{font-size:15px;letter-spacing:0;text-transform:none;border-bottom:1px solid v
 .kpi small{display:block;font-size:12px;color:var(--soft)}
 .kpi b{display:block;font-family:var(--mono);font-size:24px;margin-top:3px;line-height:1.15}
 .kpi b.warn{color:var(--warn)} .kpi b.rot{color:#c00000}
+#unbWrap h2{color:#c00000;border-bottom-color:#c00000}
+.unbGruppe{padding:10px 0;border-top:1px solid var(--line)}
+.unbGruppe:first-child{border-top:0;padding-top:2px}
+.unbKopf{display:flex;align-items:baseline;gap:8px;cursor:pointer}
+.unbKopf i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--kf,#888);align-self:flex-start;margin-top:5px}
+.unbKopf span{flex:1;min-width:0;font-weight:600;font-size:14px}
+.unbKopf span small{display:block;font-weight:400;color:var(--soft);font-size:12px}
+.unbKopf b{flex:none;font-family:var(--mono);font-size:13px;color:#c00000;white-space:nowrap}
+.unbFlagge{display:table;margin-top:5px;font-size:11.5px;font-weight:700;color:#fff;background:#c00000;border-radius:5px;padding:2px 7px}
+.unbChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.unbChips button{border:1px solid #f0b7b7;background:#fff5f5;color:#8a1010;border-radius:7px;padding:4px 9px;font-size:13px;font-weight:600;cursor:pointer}
+.unbChips button small{font-family:var(--mono);font-weight:400;color:var(--soft);margin-left:5px;font-size:11px}
+.unbChips button.mehr{background:transparent;border-style:dashed;color:var(--soft);font-weight:500}
+.pinfo.rot{color:#c00000;font-weight:650}
+.abgRow .sch.unb{color:#c00000;font-weight:700}
 .kpi b.klein{font-size:17px;padding-top:4px}
 @media (max-width:620px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} .kpi b{font-size:20px} }
 /* Kursfilter */
@@ -517,6 +532,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <div class="kursChips" id="kursChips"></div>
     <div class="filterZeile" id="filterZeile" hidden></div>
     <div class="kpis" id="kpis"></div>
+    <div id="unbWrap" hidden>
+      <h2>Noch nicht bewertet</h2>
+      <div class="card" id="unbList"></div>
+    </div>
     <h2 id="examListH">In Korrektur</h2>
     <div class="kachelRaster" id="examList"><p class="muted" style="margin:0">Lade Klausuren…</p></div>
     <div class="zweispalt">
@@ -726,7 +745,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "f9ada1ccb490";
+const APP_STAND = "6a4e9c23f765";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -2270,11 +2289,14 @@ function renderNav() {
   nav.scrollTop = pos;
 }
 function navUebersicht(nav) {
-  const offenJe = k => catalog.filter(e => e.kurs === k && !istFertig(e) && !e.nachschrift_von).length;
+  const offenJe = k => catalog.filter(e => e.kurs === k && !istFertig(e) && !e.nachschrift_von && !istKuenftig(e)).length;
+  const unbN = unbewertetListe().reduce((s, g) => s + g.n, 0);
   // Immer dieselben Einträge in derselben Reihenfolge - nichts kommt je nach
   // Filter oder geöffneter Arbeit hinzu oder fällt weg, damit die Leiste beim
   // Durchklicken still steht. Zahlen gelten immer für alle Kurse.
   navKnopf(nav, { text: "Übersicht", an: view === "klausuren" && !kursFilter, click: () => kursFilterSetzen(null) });
+  navKnopf(nav, { text: "Noch zu bewerten", p: unbN ? String(unbN) : "", pRot: true,
+                  click: () => zurUebersicht(() => abschnittZeigen("unbWrap")) });
   navKnopf(nav, { text: "Bald anstehend", click: () => zurUebersicht(() => abschnittZeigen("baldWrap")) });
   navKnopf(nav, { text: "Nachschriften", p: nsAlle ? String(nsAlle) : "", pRot: true,
                   click: () => zurUebersicht(() => abschnittZeigen("nsWrap")) });
@@ -2630,6 +2652,8 @@ function renderAbgeschlossen() {
           const cfgE = lsGet(K_CFG(e.id)), dataE = examData(e);
           const wert = schnittAus(cfgE, dataE);
           sch.textContent = "Ø " + (wert === null ? "–" : wert.toFixed(2).replace(".", ","));
+          const unbG = unbewertetListe().find(g => g.e.id === e.id);
+          if (unbG) { sch.textContent = "⚠ " + unbG.n + " unbewertet · " + sch.textContent; sch.classList.add("unb"); }
           const pfeil = document.createElement("span");
           pfeil.className = "abgPfeil"; pfeil.textContent = "▸";
           row.insertBefore(pfeil, row.firstChild);
@@ -2660,6 +2684,112 @@ function renderGruppierteListe(host, liste, istFertigFlag, neuIds) {
   liste.slice().sort((x, y) => kursVergleich(x.kurs, y.kurs) || datumVergleich(x, y))
     .forEach(e => host.appendChild(examRow(e, istFertigFlag, neuIds, true)));
 }
+// Noch nicht geschrieben? Datum nach heute - solche Arbeiten stehen nur unter
+// "Bald anstehend", erst ab dem Tag der Arbeit "In Korrektur". Sind schon
+// Punkte eingetragen, gilt sie als geschrieben (Datum vertippt).
+function istKuenftig(e) {
+  const d = datumAus(e && e.datum);
+  if (!d) return false;
+  const heute = new Date(); heute.setHours(0, 0, 0, 0);
+  if (d <= heute) return false;
+  const pr = examProgress(e);
+  return !(pr && (pr.fertig || pr.begonnen));
+}
+// Alle Arbeiten geschriebener Klausuren, die noch nicht vollständig bewertet
+// sind - auch in Klausuren, die schon als fertig markiert wurden. Nicht dabei:
+// "fehlt"-markierte und nachgeschriebene (die stehen unter "Nachschriften").
+// Je Klausur ein Eintrag; n = Zahl der offenen Arbeiten.
+function unbewertetListe() {
+  const out = [];
+  catalog.forEach(e => {
+    if (e.nachschrift_von || istKuenftig(e) || /^ewh-notentest-/.test(e.id)) return;
+    const data = examData(e);
+    const cfg = (CFG && CFG.meta.storage_id === e.id) ? CFG : lsGet(K_CFG(e.id));
+    const liste = [];
+    let aktiv = 0;
+    if (data && data.students && data.students.length) {
+      data.students.forEach((st, i) => {
+        if (st.a || istNachgeschrieben(st)) return;
+        aktiv++;
+        const gesetzt = Object.keys(st.p || {}).filter(f => typeof st.p[f] === "number").length;
+        const soll = cfg ? activeCount(cfg, st) : 0;
+        if (soll && gesetzt >= soll) return;
+        liste.push({ i, k: st.k || String(i + 1).padStart(2, "0"), gesetzt, soll });
+      });
+    } else if (Array.isArray(e.kuerzel)) {
+      e.kuerzel.forEach((k, i) => liste.push({ i, k, gesetzt: 0, soll: 0 }));
+      aktiv = e.kuerzel.length;
+    } else return;
+    if (!liste.length) return;
+    out.push({ e, liste, n: liste.length, aktiv, fertig: istFertig(e),
+               unberuehrt: liste.length === aktiv && liste.every(x => !x.gesetzt) });
+  });
+  return out;
+}
+function renderUnbewertet() {
+  const wrap = document.getElementById("unbWrap"), host = document.getElementById("unbList");
+  if (!wrap) return;
+  // Als fertig markierte mit Lücken zuerst - das sind die vergessenen.
+  const gruppen = unbewertetListe().filter(g => imFilter(g.e.kurs))
+    .sort((a, b) => (b.fertig - a.fertig) || kursVergleich(a.e.kurs, b.e.kurs) || datumVergleich(a.e, b.e));
+  host.innerHTML = "";
+  wrap.hidden = !gruppen.length;
+  gruppen.forEach(g => {
+    const e = g.e;
+    const box = document.createElement("div");
+    box.className = "unbGruppe";
+    box.style.setProperty("--kf", kursFarbe(e.kurs));
+    const kopf = document.createElement("div");
+    kopf.className = "unbKopf";
+    kopf.innerHTML = "<i></i><span></span><b></b>";
+    const titel = kopf.querySelector("span");
+    titel.textContent = kursName(e.kurs) + " · " + (oberthemaVon(e) || e.titel);
+    const klein = document.createElement("small");
+    klein.textContent = artWort(e) + " vom " + e.datum +
+      (g.unberuehrt ? " · noch nicht begonnen" : "");
+    titel.appendChild(klein);
+    if (g.fertig) {
+      const fl = document.createElement("span");
+      fl.className = "unbFlagge";
+      fl.textContent = "⚠ als fertig markiert";
+      titel.appendChild(fl);
+    }
+    kopf.querySelector("b").textContent = g.n + " von " + g.aktiv + " offen";
+    kopf.onclick = () => loadExam(e, g.liste[0].i);
+    box.appendChild(kopf);
+    // Kürzel nur, wenn schon bewertet wird - bei einer ganz unberührten
+    // Klausur wären das nur alle Kürzel des Kurses.
+    if (!g.unberuehrt) {
+      const chips = document.createElement("div");
+      chips.className = "unbChips";
+      const GRENZE = 14;
+      const chip = x => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.title = x.gesetzt ? x.gesetzt + " von " + (x.soll || "?") + " Kriterien bewertet"
+                            : "Noch keine Punkte – hat die Person gefehlt, dort „fehlt“ markieren";
+        b.textContent = anzeigeName(e.kurs, x.k);
+        if (x.gesetzt) {
+          const s = document.createElement("small");
+          s.textContent = x.gesetzt + "/" + (x.soll || "?");
+          b.appendChild(s);
+        }
+        b.onclick = () => loadExam(e, x.i);
+        return b;
+      };
+      g.liste.slice(0, GRENZE).forEach(x => chips.appendChild(chip(x)));
+      if (g.liste.length > GRENZE) {
+        const mehr = document.createElement("button");
+        mehr.type = "button"; mehr.className = "mehr";
+        mehr.textContent = "+ " + (g.liste.length - GRENZE) + " weitere";
+        mehr.onclick = () => { mehr.remove(); g.liste.slice(GRENZE).forEach(x => chips.appendChild(chip(x))); };
+        chips.appendChild(mehr);
+      }
+      box.appendChild(chips);
+    }
+    host.appendChild(box);
+  });
+}
 function renderExamList() {
   const host = document.getElementById("examList");
   host.innerHTML = "";
@@ -2672,7 +2802,7 @@ function renderExamList() {
   const neuIds = catalog.filter(e => gesehen.indexOf(e.id) < 0).map(e => e.id);
   // Eigene Nachschrift-Klausuren stehen nicht bei den regulaeren Klausuren,
   // sondern im Bereich "Nachschriften" - bis sie fertig korrigiert sind.
-  const offen = catalog.filter(e => !istFertig(e) && !e.nachschrift_von && imFilter(e.kurs));
+  const offen = catalog.filter(e => !istFertig(e) && !e.nachschrift_von && !istKuenftig(e) && imFilter(e.kurs));
   // Ganz abgeschlossen (auch alle Nachschriften erledigt): unten unter
   // "Abgeschlossen" je Lerngruppe - nicht mehr bei "Fertig korrigiert".
   const fertig = catalog.filter(e => istFertig(e) && !istAbgeschlossen(e) && imFilter(e.kurs) &&
@@ -2685,6 +2815,7 @@ function renderExamList() {
   renderGruppierteListe(dl, fertig, true, neuIds);
 
   renderNsBereich();
+  renderUnbewertet();
   renderAbgeschlossen();
   renderBald();
   renderKennzahlen(offen);
@@ -2697,16 +2828,13 @@ let kpiNs = 0, nsAlle = 0, kpiTermin = null;
 function renderKennzahlen(offen) {
   const host = document.getElementById("kpis");
   if (!host) return;
-  offen = offen || catalog.filter(e => !istFertig(e) && !e.nachschrift_von && imFilter(e.kurs));
-  let zuTun = 0, bekannt = false;
-  offen.forEach(e => {
-    const pr = examProgress(e);
-    if (pr) { zuTun += pr.aktiv - pr.fertig; bekannt = true; }
-    else if (Array.isArray(e.kuerzel)) { zuTun += e.kuerzel.length; bekannt = true; }
-  });
+  offen = offen || catalog.filter(e => !istFertig(e) && !e.nachschrift_von && !istKuenftig(e) && imFilter(e.kurs));
+  let zuTun = 0;
+  unbewertetListe().filter(g => imFilter(g.e.kurs)).forEach(g => { zuTun += g.n; });
+  const bekannt = true;
   const kacheln = [
     { t: "In Korrektur", w: String(offen.length), ziel: "examListH" },
-    { t: "Noch zu bewerten", w: bekannt ? zuTun + (zuTun === 1 ? " Arbeit" : " Arbeiten") : "–", cls: zuTun ? "warn" : "", ziel: "examListH" },
+    { t: "Noch zu bewerten", w: bekannt ? zuTun + (zuTun === 1 ? " Arbeit" : " Arbeiten") : "–", cls: zuTun ? "rot" : "", ziel: "unbWrap" },
     { t: "Nachschriften offen", w: String(kpiNs), cls: kpiNs ? "rot" : "", ziel: "nsWrap" },
     { t: "Nächster Termin", w: kpiTermin ? kpiTermin.d + " · " + kpiTermin.k : "–", cls: "klein", ziel: "baldWrap" },
   ];
@@ -2833,8 +2961,13 @@ function renderBald() {
   // Kommende Arbeiten; geschriebene nur, solange der Erwartungshorizont fehlt (3 Wochen)
   const liste = termineVerknuepft().map(t => Object.assign(t, { d: datumAus(t.datum) }))
     .filter(t => t.d && (t.d >= heute || (!t.eintrag && (heute - t.d) / 864e5 <= 21)))
-    .filter(t => !kursFilter || kursSchluessel(t.kurs, t.fach) === kursSchluessel(kursFilter, fachVon(kursFilter)))
-    .sort((a, b) => a.d - b.d);
+    .filter(t => !kursFilter || kursSchluessel(t.kurs, t.fach) === kursSchluessel(kursFilter, fachVon(kursFilter)));
+  // Künftige Arbeiten aus dem Katalog ohne Notenheft-Termin stehen ebenfalls hier
+  // (und nicht unter "In Korrektur"), bis sie geschrieben sind.
+  const verknuepft = new Set(liste.filter(t => t.eintrag).map(t => t.eintrag.id));
+  catalog.filter(e => !e.nachschrift_von && istKuenftig(e) && imFilter(e.kurs) && !verknuepft.has(e.id))
+    .forEach(e => liste.push({ datum: e.datum, d: datumAus(e.datum), kurs: e.kurs, fach: e.fach, art: artWort(e), eintrag: e }));
+  liste.sort((a, b) => a.d - b.d);
   const naechster = liste.find(t => t.d >= heute);
   kpiTermin = naechster ? { d: naechster.datum.slice(0, 6), k: kursInfo(naechster.kurs).kurz } : null;
   wrap.hidden = !liste.length;
@@ -3146,6 +3279,7 @@ function examRow(e, istFertigFlag, neuIds, kachel) {
     const info = document.createElement("div");
     info.className = "pinfo";
     info.textContent = teile.length ? teile.join(" · ") : "vollständig";
+    if (istFertigFlag && ausstehend > 0) { info.className = "pinfo rot"; info.textContent = "⚠ " + ausstehend + " noch nicht bewertet"; }
     row.appendChild(info);
     // Fehlende Kuerzel direkt unter der fertig korrigierten Klausur, in einem
     // ausklappbaren Bereich (sonst wird die Kachel bei vielen Fehlenden zu
