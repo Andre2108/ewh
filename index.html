@@ -2162,15 +2162,28 @@ function railMarkieren() {
   const top = document.querySelector(".top");
   if (top) document.documentElement.style.setProperty("--kopfH", top.getBoundingClientRect().height + "px");
   if (view !== "bewerten") return;
-  const cur = railAktuell();
+  // Nach einem Klick in Leiste oder Randknöpfen bleibt das angeklickte Ziel
+  // markiert, bis selbst gescrollt wird - sonst wandert die Markierung während
+  // des Hinscrollens über alle Einträge dazwischen und springt hin und her.
+  const cur = sprungZiel || railAktuell();
   if (!cur) return;
   document.querySelectorAll("#aufgRail button[data-aufg], #appNav button[data-aufg]").forEach(b =>
     b.classList.toggle(b.closest("#appNav") ? "an" : "cur", b.dataset.aufg === cur || cur.indexOf(b.dataset.aufg + ":") === 0));
 }
+let sprungZiel = null;
+function sprungZielLoesen() { if (sprungZiel) { sprungZiel = null; railMarkieren(); } }
+["wheel", "touchstart", "keydown", "mousedown"].forEach(ev =>
+  window.addEventListener(ev, e => {
+    // Klicken und Scrollen in der Leiste selbst lösen die Sperre nicht
+    if (e.target && e.target.closest && e.target.closest("#appNav, #aufgRail")) return;
+    sprungZielLoesen();
+  }, { passive: true }));
 function zuAufgabe(key) {
   const h = document.querySelector('#sections [data-aufg="' + key + '"]') ||
             document.querySelector('#sections [data-aufg^="' + key + ':"]');
   if (!h) return;
+  sprungZiel = key;
+  railMarkieren();
   clearTimeout(scrollTimer);
   const kopf = document.querySelector(".top").getBoundingClientRect().height;
   // Erste Teilaufgabe eines Abschnitts: mit der Abschnittsüberschrift darüber
@@ -2212,17 +2225,23 @@ function zurUebersicht(danach) {
   if (view !== "klausuren") setView("klausuren");
   if (danach) setTimeout(danach, 30);
 }
+// Die Leiste wird bei jeder Änderung neu aufgebaut - ihre eigene Scrollposition
+// bleibt dabei stehen (je Art: Übersicht / Bewerten), sonst springt sie nach oben.
+let navArt = null;
 function renderNav() {
   const nav = document.getElementById("appNav");
   if (!nav) return;
+  const art = (view === "bewerten" && CFG && state && state.students[idx]) ? "bewerten" : "uebersicht";
+  const pos = art === navArt ? nav.scrollTop : 0;
   nav.innerHTML = "";
   const marke = document.createElement("div");
   marke.className = "marke";
   marke.innerHTML = "<i>K</i>";
   marke.appendChild(document.createTextNode("Klausurmanager"));
   nav.appendChild(marke);
-  if (view === "bewerten" && CFG && state && state.students[idx]) navBewerten(nav);
-  else navUebersicht(nav);
+  if (art === "bewerten") navBewerten(nav); else navUebersicht(nav);
+  navArt = art;
+  nav.scrollTop = pos;
 }
 function navUebersicht(nav) {
   const offenJe = k => catalog.filter(e => e.kurs === k && !istFertig(e) && !e.nachschrift_von).length;
@@ -3393,6 +3412,7 @@ function exportFilename() {
 }
 function setView(v) {
   view = v;
+  sprungZiel = null;
   document.body.dataset.view = v;
   document.documentElement.classList.toggle("ptrAktiv", v === "klausuren");
   document.getElementById("viewKlausuren").hidden = (v !== "klausuren");
