@@ -723,6 +723,31 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 <script>
 "use strict";
 const CATALOG_URL = "klausuren/index.json";
+// Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
+// eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
+// halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
+const APP_STAND = "f9ada1ccb490";
+function neuLaden() {
+  const u = new URL(location.href);
+  u.searchParams.set("v", Date.now());
+  location.replace(u.toString());
+}
+let standGeprueft = 0;
+async function neueFassungPruefen() {
+  if (Date.now() - standGeprueft < 30000 || location.protocol === "file:") return;
+  standGeprueft = Date.now();
+  try {
+    const res = await fetch(location.pathname + "?stand=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return;
+    const m = /const APP_STAND = "([0-9a-f]+)"/.exec(await res.text());
+    if (!m || m[1] === APP_STAND) return;
+    // Nur einmal je neuer Fassung - falls der Server noch die alte ausliefert
+    if (sessionStorage.getItem("ewh:stand-versuch") === m[1]) return;
+    sessionStorage.setItem("ewh:stand-versuch", m[1]);
+    if (CFG && state) { clearTimeout(saveTimer); state.saved = new Date().toISOString(); lsSet(K_DATA(CFG.meta.storage_id), state); }
+    neuLaden();
+  } catch (e) { /* offline */ }
+}
 // Öffentlicher Schlüssel des Notenhefts (aus dem Verbindungscode) - damit
 // lässt sich nur verschlüsseln, lesen kann nur das Notenheft. null = aus.
 const NOTENHEFT = {"x": "vWEpIsv0HsA1w69e9w_IND0h8qOm-Ab0xgkdxsalKIs", "y": "yYaaiNyUJ5TI54I4OiIP2FYeh5ERR0GF5G-9ZqZbot0"};
@@ -824,6 +849,7 @@ async function loadCatalog(force) {
    Hin- und Herwechseln nicht jedes Mal einen Abruf auslöst. */
 let letzterKatalogAbruf = 0;
 function katalogAutoErneuern() {
+  neueFassungPruefen();
   if (Date.now() - letzterKatalogAbruf < 5000) return;
   loadCatalog(false);
 }
@@ -2266,7 +2292,7 @@ function navUebersicht(nav) {
   navGruppe(nav, "Archiv");
   navKnopf(nav, { text: "Erledigt", click: () => zurUebersicht(() => abschnittZeigen("abgWrap")) });
   navKnopf(nav, { text: "Einstellungen", click: () => zurUebersicht(() => abschnittZeigen("einstellungen")) });
-  navKnopf(nav, { text: "Aktualisieren", click: () => { flash("Aktualisiere …"); setTimeout(() => location.reload(), 150); } });
+  navKnopf(nav, { text: "Aktualisieren", click: () => { flash("Aktualisiere …"); setTimeout(neuLaden, 150); } });
 }
 function navBewerten(nav) {
   const st = state.students[idx];
@@ -3457,7 +3483,7 @@ function herunterziehenEinrichten() {
     laedt = true;
     zeigen(SCHWELLE, true); el.classList.add("laedt");
     if (CFG && state) { clearTimeout(saveTimer); state.saved = new Date().toISOString(); lsSet(K_DATA(CFG.meta.storage_id), state); }
-    setTimeout(() => location.reload(), 250);
+    setTimeout(neuLaden, 250);
   };
   window.addEventListener("touchend", ende, { passive: true });
   window.addEventListener("touchcancel", () => { if (startY !== null) { startY = null; weg = 0; zeigen(0, true); } }, { passive: true });
@@ -4187,7 +4213,7 @@ function tastaturEinrichten() {
   // altem JS/CSS haengen, selbst wenn Server und Katalog laengst aktuell sind.
   document.getElementById("refreshBtn").onclick = () => {
     flash("Aktualisiere …");
-    setTimeout(() => location.reload(), 150);
+    setTimeout(neuLaden, 150);
   };
   herunterziehenEinrichten();
   document.getElementById("tidyBtn").onclick = () => {
@@ -4328,6 +4354,7 @@ function tastaturEinrichten() {
   document.addEventListener("visibilitychange", katalogAutoErneuern);
   window.addEventListener("pageshow", katalogAutoErneuern);
   window.addEventListener("online", katalogAutoErneuern);
+  window.addEventListener("focus", neueFassungPruefen);
   syncEinrichtenUI();
   namenEinrichtenUI();
   tastaturEinrichten();
