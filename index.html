@@ -556,7 +556,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
       <div class="row" id="nhRow" style="margin-bottom:11px" hidden>
         <button class="btn" id="nhBtn">An Notenheft senden</button>
       </div>
-      <p class="muted" style="margin:0">„An PC senden" öffnet das Teilen-Menü — dort OneDrive wählen und im Ordner <b>Klausurdaten</b> ablegen. Die Datei liegt dann von selbst auf dem PC.</p>
+      <p class="muted" style="margin:0" id="sendHint">„An PC senden" öffnet das Teilen-Menü — dort OneDrive wählen und im Ordner <b>Klausurdaten</b> ablegen. Die Datei liegt dann von selbst auf dem PC.</p>
+      <p class="muted" style="margin:0" id="sendHintPc" hidden>„An PC senden" speichert direkt im OneDrive-Ordner <b>Klausurdaten</b> (beim ersten Mal einmal auswählen). <a href="#" id="ablageNeu">Ordner ändern</a></p>
       <p class="muted" style="margin:9px 0 0" id="nhHint" hidden>„An Notenheft senden" kopiert die Noten der fertig bewerteten Arbeiten (nur Kürzel, Note, Fokus) verschlüsselt. Im Notenheft dann unter Arbeiten/Klausuren „Ergebnis einfügen".</p>
       <pre id="exportBox" hidden></pre>
     </div>
@@ -2900,6 +2901,54 @@ async function anNotenheft() {
   const box = document.getElementById("exportBox"); box.textContent = txt; box.hidden = false;
   flash("Bitte den Text von Hand kopieren");
 }
+// ── „An PC senden“ am Laptop: direkt in den OneDrive-Ordner „Klausurdaten“ ──
+// Chrome/Edge am PC kennen showDirectoryPicker. Der Ordner wird einmal gewählt,
+// der Zugriff in IndexedDB gemerkt; danach landet jede Sicherung ohne Dialog
+// dort, und OneDrive lädt sie von selbst hoch. iPhone: weiter das Teilen-Menü.
+const PC_ABLAGE = !!window.showDirectoryPicker;
+function ablageDb() {
+  return new Promise((ok, fehler) => {
+    const r = indexedDB.open("ewh-ablage", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("ordner");
+    r.onsuccess = () => ok(r.result); r.onerror = () => fehler(r.error);
+  });
+}
+async function ablageHolen() {
+  const db = await ablageDb();
+  return new Promise(ok => {
+    const r = db.transaction("ordner").objectStore("ordner").get("klausurdaten");
+    r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null);
+  });
+}
+async function ablageMerken(h) {
+  const db = await ablageDb();
+  return new Promise(ok => {
+    const t = db.transaction("ordner", "readwrite");
+    if (h) t.objectStore("ordner").put(h, "klausurdaten"); else t.objectStore("ordner").delete("klausurdaten");
+    t.oncomplete = () => ok(); t.onerror = () => ok();
+  });
+}
+async function ablageWaehlen() {
+  alert("Einmalig: Bitte den OneDrive-Ordner „Klausurdaten“ wählen\n(OneDrive – St. Hildegardis-Gymnasium › Klausuren & Noten › Klausurdaten).\n\nDanach landet „An PC senden“ immer direkt dort.");
+  const h = await window.showDirectoryPicker({ id: "klausurdaten", mode: "readwrite", startIn: "documents" });
+  if (h.name !== "Klausurdaten" && !confirm("Der gewählte Ordner heißt „" + h.name + "“, nicht „Klausurdaten“. Trotzdem verwenden?")) return null;
+  await ablageMerken(h);
+  return h;
+}
+async function inAblageSpeichern(name, txt) {
+  let h = await ablageHolen();
+  if (h) {
+    let recht = await h.queryPermission({ mode: "readwrite" });
+    if (recht !== "granted") recht = await h.requestPermission({ mode: "readwrite" });
+    if (recht !== "granted") h = null;
+  }
+  if (!h) h = await ablageWaehlen();
+  if (!h) return false;
+  const f = await h.getFileHandle(name, { create: true });
+  const w = await f.createWritable();
+  await w.write(txt); await w.close();
+  return true;
+}
 function exportFilename() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
   return "EWH-Daten_" + CFG.meta.storage_id + "_"
@@ -3768,10 +3817,23 @@ function tastaturEinrichten() {
     try { await navigator.clipboard.writeText(txt); flash("Block kopiert"); }
     catch (e) { const box = document.getElementById("exportBox"); box.textContent = txt; box.hidden = false; flash("Bitte von Hand kopieren"); }
   };
+  if (PC_ABLAGE) {
+    document.getElementById("sendHint").hidden = true;
+    document.getElementById("sendHintPc").hidden = false;
+    document.getElementById("ablageNeu").onclick = async ev => {
+      ev.preventDefault();
+      try { if (await ablageWaehlen()) flash("Ablageordner gespeichert"); }
+      catch (e) { /* abgebrochen */ }
+    };
+  }
   document.getElementById("sendBtn").onclick = async () => {
     const name = exportFilename(), txt = exportText();
+    if (PC_ABLAGE) {
+      try { if (await inAblageSpeichern(name, txt)) { flash("In OneDrive › Klausurdaten gespeichert"); return; } }
+      catch (e) { if (e && e.name === "AbortError") return; console.warn("Ablage", e); }
+    }
     const datei = new File([txt], name, { type: "text/plain" });
-    if (navigator.canShare && navigator.canShare({ files: [datei] })) {
+    if (!PC_ABLAGE && navigator.canShare && navigator.canShare({ files: [datei] })) {
       try { await navigator.share({ files: [datei], title: name }); flash("Gesendet"); return; }
       catch (e) { if (e && e.name === "AbortError") return; }   // Nutzer hat abgebrochen
     }
