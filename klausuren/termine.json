@@ -1,5 +1,5 @@
 {
- "hinweis": "automatisch aus dem Notenheft (klausurtermine.py) – nur Datum, Kurs, Art",
+ "hinweis": "automatisch aus dem Notenheft (klausurtermine.py) – nur Datum, Kurs, Art und Kursfarbe",
  "termine": [
   {
    "id": "imp-p-a6afa16f",
@@ -64,5 +64,13 @@
    "schluessel": "6c|deutsch|",
    "klausur": "ewh-fabeln-6c"
   }
- ]
+ ],
+ "farben": {
+  "5d|englisch|": "#5b5bd6",
+  "6c|deutsch|": "#0e9f8e",
+  "6c|englisch|": "#e8772e",
+  "7c|englisch|": "#3e9b4f",
+  "q1|englisch|lk": "#d6409f",
+  "q2|deutsch|gk": "#2f7fd9"
+ }
 }

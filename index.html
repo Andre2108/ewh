@@ -346,6 +346,118 @@ body.mitRail #viewBewerten{padding-bottom:70px}
 .sugList div.hinweis{font-size:12px;color:var(--soft);cursor:default}
 .sugList mark{background:#fde68a;color:inherit;border-radius:2px;padding:0}
 .srow.weg{opacity:.3}
+/* ================= App-Rahmen (Entwurf 2) =================
+   Laptop (>= 900 px): dunkle Leiste links - in der Übersicht Kurse nach Sek I/II,
+   beim Bewerten Lernende und alle Teilaufgaben. iPhone: Kurs-Chips oben,
+   Aufgabenknöpfe am rechten Rand wie bisher. */
+body{background:#eef1f5}
+.card{border-color:#e1e6ec}
+h2{font-size:15px;letter-spacing:0;text-transform:none;border-bottom:1px solid var(--line);font-weight:700}
+#sections h2{border-bottom:2px solid var(--mark)}
+#sections h2.dl{border-bottom-color:#16a34a}
+/* Teilaufgaben: weiß mit farbigem Rand statt Blaustufen */
+.card.g-i0,.card.g-i1,.card.g-i2,.card.g-i3{background:var(--card);border-left:4px solid var(--mark);border-radius:0 12px 12px 0}
+.card.g-d0,.card.g-d1,.card.g-d2{background:var(--card);border-left:4px solid #16a34a;border-radius:0 12px 12px 0}
+/* Kursüberschriften: Farbe als Schrift und Punkt statt gefüllter Kasten */
+.kursKopf,.kursKopf.klein{background:none !important;color:var(--kf,var(--ink));padding:0;border-radius:0;
+  display:flex;align-items:center;gap:8px;font-size:14px;margin:16px 0 6px}
+.kursKopf::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--kf,var(--ink));flex:none}
+/* Kennzahlen */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 4px}
+.kpi{background:var(--card);border:1px solid #e1e6ec;border-radius:12px;padding:12px 14px;cursor:pointer}
+.kpi small{display:block;font-size:12px;color:var(--soft)}
+.kpi b{display:block;font-family:var(--mono);font-size:24px;margin-top:3px;line-height:1.15}
+.kpi b.warn{color:var(--warn)} .kpi b.rot{color:#c00000}
+.kpi b.klein{font-size:17px;padding-top:4px}
+@media (max-width:620px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} .kpi b{font-size:20px} }
+/* Kursfilter */
+.filterZeile{display:flex;align-items:center;gap:9px;margin:16px 0 0;font-size:14px}
+.filterZeile b{color:var(--kf)}
+.filterZeile button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;color:var(--mark)}
+.kursChips{display:flex;gap:6px;overflow-x:auto;margin:14px -14px 0;padding:0 14px 2px;scrollbar-width:none}
+.kursChips button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);
+  border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.kursChips button i{width:9px;height:9px;border-radius:3px;background:var(--kf)}
+.kursChips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+/* Klausur-Kacheln */
+.kachelRaster{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.examrow.kachel{background:var(--card) !important;border:1px solid #e1e6ec;border-radius:12px;padding:14px 14px 12px;margin:0;
+  position:relative;overflow:hidden;align-items:center;cursor:pointer}
+.examrow.kachel::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:var(--kf)}
+.examrow.kachel .tick{display:none}
+.examrow.kachel .kachelKurs{display:block;font-size:11.5px;font-weight:700;color:var(--kf);margin-bottom:2px}
+.examrow.kachel .sname{font-weight:600;font-size:14.5px;line-height:1.3}
+.examrow.kachel .pbar{display:none}
+.examrow.kachel .sstate{align-self:center}
+.ring{width:54px;height:54px;display:block}
+.ringLeer{font-family:var(--mono);font-size:11px;color:var(--soft);text-align:right;line-height:1.3}
+.zweispalt{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 18px;align-items:start}
+/* rechte Spalte (Nachschriften + fertig korrigiert) nur, wenn etwas drinsteht */
+#spalteRechts:not(:has(>:not([hidden]))){display:none}
+/* Einstellungen (Synchronisierung, Namen, Speicher) eingeklappt */
+details.einst{margin-top:26px}
+details.einst>summary{cursor:pointer;font-size:15px;font-weight:700;padding:8px 0;border-bottom:1px solid var(--line);list-style:none}
+details.einst>summary::-webkit-details-marker{display:none}
+details.einst>summary::before{content:"▸ ";color:var(--soft)}
+details.einst[open]>summary::before{content:"▾ "}
+/* Notenkasten beim Bewerten */
+.gradebox .offenHint{cursor:pointer;background:#fde8e8;border-radius:9px;padding:7px 10px}
+.appNav{display:none}
+@media (min-width:900px){
+  body,body.mitRail{padding-left:232px}
+  body.mitRail .wrap{padding-right:14px}
+  .wrap,.top-in{max-width:1120px}
+  body[data-view="kurs"] .wrap,body[data-view="kurs"] .top-in,
+  body[data-view="sichern"] .wrap,body[data-view="sichern"] .top-in{max-width:860px}
+  .aufgRail,.fokusFab,.kursChips{display:none !important}
+  .kopfZeile{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .kopfZeile .examNav{flex:1;min-width:0;margin:0}
+  .kopfZeile .segNav{flex:none;width:340px;margin:0}
+  #ctxPrev,#ctxNext{display:none}
+  .appNav{display:block;position:fixed;z-index:26;left:0;top:0;bottom:0;width:232px;background:#14212e;color:#cbd5e1;
+    padding:calc(env(safe-area-inset-top) + 16px) 12px 64px;overflow-y:auto;font-size:13.5px}
+  .appNav .marke{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:15px;padding:0 6px 14px}
+  .appNav .marke i{font-style:normal;width:28px;height:28px;border-radius:8px;background:#fff;color:#14212e;
+    display:flex;align-items:center;justify-content:center;font-weight:800}
+  .appNav .gr{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#7b8a9a;padding:14px 8px 5px;
+    font-weight:700;display:flex;gap:6px}
+  .appNav .gr span{margin-left:auto;font-family:var(--mono);letter-spacing:0;flex:none}
+  .appNav button.it{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:8px;border:0;
+    background:none;color:#cbd5e1;font-size:13.5px;text-align:left;cursor:pointer}
+  .appNav button.it:hover{background:rgba(255,255,255,.06)}
+  .appNav button.it.an{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+  .appNav button.it.sub{padding-left:14px}
+  .appNav button.it .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .appNav button.it .p{flex:none;font-family:var(--mono);font-size:11px;color:#7b8a9a}
+  .appNav button.it.an .p{color:#cbd5e1}
+  .appNav button.it .p.rot{color:#f87171;font-weight:700}
+  .appNav .kp{width:10px;height:10px;border-radius:3px;flex:none}
+  .appNav .st{width:9px;height:9px;border-radius:50%;flex:none;border:1.5px solid #5b6b7b}
+  .appNav .st.part{background:#f59e0b;border-color:#f59e0b}
+  .appNav .st.done{background:#65a30d;border-color:#65a30d}
+  .appNav .lern{background:rgba(255,255,255,.06);border-radius:10px;padding:10px;display:flex;align-items:center;gap:8px;color:#fff;margin:4px 0 2px}
+  .appNav .lern .nm{flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .appNav .lern .nm .vn{color:#94a3b8}
+  .appNav .lern .nm .nn{color:#fff}
+  .appNav .lern small{display:block;font-size:11px;color:#94a3b8;font-weight:400}
+  .appNav .lern button{flex:none;width:28px;height:28px;border-radius:7px;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:16px}
+  .appNav .lern button:disabled{opacity:.3;cursor:default}
+  .appNav .fk{margin-top:12px;border:1px dashed #b07a45 !important;color:#fbbf77 !important}
+  .appNav .fk.voll::after{content:"";width:7px;height:7px;border-radius:50%;background:#fbbf77;margin-left:auto}
+  .syncPill{left:auto;right:10px}
+}
+@media (min-width:1180px){
+  .bwGrid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+  .bwAside{position:sticky;top:calc(var(--kopfH, 150px) + 12px);display:flex;flex-direction:column}
+  .bwAside .gradebox{order:-1}
+  .bwAside h2{display:none}
+  .bwAside .gradebox{margin-top:0;text-align:left}
+  .bwAside .gradebox .val{font-size:24px}
+  .bwAside .gradebox .parts{font-size:12px}
+  .bwAside .fokusVorschau{margin-top:12px}
+  .bwAside .row{flex-direction:column}
+  .bwAside .row .btn{width:100%}
+}
 [hidden]{display:none !important}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
@@ -353,7 +465,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </head>
 <body>
 
+<nav class="appNav" id="appNav" aria-label="Navigation"></nav>
 <div class="top"><div class="top-in">
+  <div class="kopfZeile">
   <div class="examNav" id="examNav" hidden>
     <button type="button" class="backBtn" id="backBtn" aria-label="Zurück zur Übersicht">‹ Übersicht</button>
     <div class="examNavTitle" id="examNavTitle"></div>
@@ -362,6 +476,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <button type="button" data-v="kurs">Kursliste</button>
     <button type="button" data-v="bewerten">Bewerten</button>
     <button type="button" data-v="sichern">Sichern</button>
+  </div>
   </div>
   <div class="topHead">
     <button class="navArrow" id="ctxPrev" type="button" aria-label="Vorherige Arbeit" hidden>‹</button>
@@ -399,24 +514,33 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   <div class="alert" id="storageAlert" hidden></div>
 
   <section id="viewKlausuren">
-    <div id="baldWrap" hidden>
-      <h2>Bald anstehend</h2>
-      <div class="card" id="baldList"></div>
-    </div>
-    <h2>Verfügbare Klausuren und Klassenarbeiten</h2>
-    <div class="card" id="examList"><p class="muted" style="margin:0">Lade Klausuren…</p></div>
-    <div id="nsWrap" hidden>
-      <h2>Nachschriften</h2>
-      <div class="card" id="nsList"></div>
-    </div>
-    <div id="doneWrap" hidden>
-      <h2>Fertig korrigiert</h2>
-      <div class="card" id="doneList"></div>
+    <div class="kursChips" id="kursChips"></div>
+    <div class="filterZeile" id="filterZeile" hidden></div>
+    <div class="kpis" id="kpis"></div>
+    <h2 id="examListH">In Korrektur</h2>
+    <div class="kachelRaster" id="examList"><p class="muted" style="margin:0">Lade Klausuren…</p></div>
+    <div class="zweispalt">
+      <div id="baldWrap" hidden>
+        <h2>Bald anstehend</h2>
+        <div class="card" id="baldList"></div>
+      </div>
+      <div id="spalteRechts">
+        <div id="nsWrap" hidden>
+          <h2>Nachschriften</h2>
+          <div class="card" id="nsList"></div>
+        </div>
+        <div id="doneWrap" hidden>
+          <h2>Fertig korrigiert</h2>
+          <div class="kachelRaster" id="doneList"></div>
+        </div>
+      </div>
     </div>
     <div id="abgWrap" hidden>
       <h2>Erledigt</h2>
       <div class="card" id="abgList"></div>
     </div>
+    <details class="einst" id="einstellungen">
+    <summary>Einstellungen · Synchronisierung · Namen</summary>
     <h2>Synchronisierung</h2>
     <div class="card" id="syncCard">
       <p class="muted" id="syncStatus" style="margin:0">Aus — Punkte liegen nur auf diesem Gerät.</p>
@@ -456,6 +580,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
       <button class="btn quiet" id="tidyBtn">Speicher aufräumen</button>
     </div>
     <p class="privacy" id="privacyHint">Punkte und Kursliste liegen ausschließlich auf diesem Gerät. Übertragen wird nur, was du selbst über „Sichern“ kopierst — Kürzel und Punkte, keine Namen.</p>
+    </details>
   </section>
 
   <section id="viewKurs" hidden>
@@ -507,21 +632,25 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   </section>
 
   <section id="viewBewerten" hidden>
+    <div class="bwGrid">
+    <div class="bwMain">
     <div class="card">
       <label class="muted" for="kuerzelInput">Kürzel</label>
       <input type="text" id="kuerzelInput" autocomplete="off" style="margin-top:7px">
       <p class="muted" id="klarname" style="margin:9px 0 0"></p>
     </div>
     <div id="sections"></div>
-    <h2>Fokusschwerpunkt(e)</h2>
-    <div class="card fokusVorschau" id="fokusVorschau">
-      <span id="fokusVorschauText"></span>
-      <button class="btn" type="button" style="flex:none">Bearbeiten</button>
-    </div>
     <div class="card" id="abwBox" hidden style="border-color:#c00000">
       <h3 style="margin:0 0 6px" id="abwTitel"></h3>
       <p class="muted" style="margin:0 0 11px" id="abwHinweis"></p>
       <div class="taps" id="abwTaps"></div>
+    </div>
+    </div>
+    <aside class="bwAside">
+    <h2>Fokusschwerpunkt(e)</h2>
+    <div class="card fokusVorschau" id="fokusVorschau">
+      <span id="fokusVorschauText"></span>
+      <button class="btn" type="button" style="flex:none">Bearbeiten</button>
     </div>
     <div class="gradebox" id="gradeBox">
       <div class="offenHint" id="gradeOffen" hidden></div>
@@ -534,6 +663,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <div class="row" style="margin-top:14px">
       <button class="btn" id="prevBtn">← Vorherige</button>
       <button class="btn primary" id="nextBtn" style="flex:1">Nächste Arbeit →</button>
+    </div>
+    </aside>
     </div>
   </section>
 
@@ -1703,7 +1834,8 @@ function renderBewerten() {
   host.innerHTML = "";
   CFG.sections.forEach(sec => {
     const h = document.createElement("h2");
-    h.dataset.aufg = sec.key;
+    h.dataset.sek = sec.key;
+    if (istDlSec(sec)) h.className = "dl";
     h.textContent = sec.titel + " ";
     const hs = document.createElement("span");
     hs.className = "secsum"; hs.dataset.sec = sec.key;
@@ -1713,7 +1845,8 @@ function renderBewerten() {
       const gkey = sec.key + ":" + gi;
       const card = document.createElement("div");
       // Blaustufen je Teilaufgabe, Gruentoene fuer die Darstellungsleistung
-      card.className = "card " + (sec.art === "darstellung" ? "g-d" + (gi % 3) : "g-i" + (gi % 4));
+      card.className = "card " + (istDlSec(sec) ? "g-d" + (gi % 3) : "g-i" + (gi % 4));
+      card.dataset.aufg = gkey;               // Sprungziel für Leiste und Randknöpfe
       const h3 = document.createElement("h3");
       // grp.titel traegt bei den amtlich fixierten Darstellungsleistungs-
       // Teiltabellen (fixed_blocks.json) die Punktzahl bereits im Text - sonst
@@ -1830,11 +1963,12 @@ function renderGradeBox() {
 function renderTeilsummen(st) {
   const aktiv = activeFields(st);
   const zeilen = [];
-  CFG.sections.forEach(sec => {
+  const kurz = railKurz();
+  CFG.sections.forEach((sec, si) => {
     const pts = sectionTotal(st, sec, aktiv);
     const txt = "(" + fmtP(pts) + " / " + fmtP(sec.max) + ")";
     document.querySelectorAll('h2 .secsum[data-sec="' + sec.key + '"]').forEach(el => { el.textContent = txt; });
-    zeilen.push(sec.titel + " · " + fmtP(pts) + " / " + fmtP(sec.max));
+    zeilen.push(abschnittKopf(sec, kurz[si]) + " · " + fmtP(pts) + " / " + fmtP(sec.max));
   });
   const box = document.getElementById("gradeParts");
   box.hidden = st.a || CFG.sections.length < 2;
@@ -1925,19 +2059,53 @@ function railName(sec) {
   if (m) t = m[2];
   return t.trim() || sec.titel || "";
 }
-function railStand(st, sec, aktiv) {
-  let n = 0, of = 0;
-  sec.groups.forEach((grp, gi) => {
-    const gkey = sec.key + ":" + gi;
-    ALL.forEach(c => {
-      if (c.gkey !== gkey || c.reserve || !aktiv.has(c.field)) return;
-      of++; if (typeof st.p[c.field] === "number") n++;
+function istDlSec(s) { return s.art === "darstellung" || (!s.art && /^darstellung/i.test(s.titel || "")); }
+// Name einer Teilaufgabe ohne Nummer und ohne „(22 Punkte)“
+function gruppenName(grp) {
+  let t = (grp.titel || "").replace(/\s*\(\s*\d+([.,]\d+)?\s*Punkte?\s*\)\s*$/, "");
+  t = t.replace(/^\s*(?:Aufgabe|Task|Teilaufgabe|Teil|Part)?\s*[0-9]+(?:\.[0-9]+)?[a-z]?\b\s*[–:.\-·]?\s*/i, "");
+  return t.trim();
+}
+// Überschrift eines Abschnitts in der Leiste: „Inhalt · Sprachmittlung“,
+// „Darstellung · Sprachmittlung“, „2 · Grammar: Comparison“
+function abschnittKopf(sec, kurz) {
+  const t = railName(sec);
+  if (istDlSec(sec)) return /^darstellung/i.test(t) ? t : "Darstellung · " + t;
+  if (/^\s*Inhaltliche Leistung\s+[–-]/i.test(sec.titel || "")) return "Inhalt · " + t;
+  return /^\s*(?:Aufgabe|Task|Teilaufgabe|Teil|Part)?\s*([0-9]+[a-z]?|[IVX]+)\b/i.test(sec.titel || "") ? kurz + " · " + t : t;
+}
+// Alle Teilaufgaben (Gruppen) mit Kurzzeichen, Punkten und Stand
+function aufgabenListe(st) {
+  const aktiv = activeFields(st), kurzSec = railKurz(), out = [];
+  CFG.sections.forEach((sec, si) => {
+    const dl = istDlSec(sec);
+    sec.groups.forEach((grp, gi) => {
+      const gkey = sec.key + ":" + gi;
+      let n = 0, of = 0, summe = 0;
+      ALL.forEach(c => {
+        if (c.gkey !== gkey || !aktiv.has(c.field)) return;
+        const v = st.p[c.field];
+        if (typeof v === "number") summe += v;
+        if (c.reserve) return;
+        of++; if (typeof v === "number") n++;
+      });
+      const gmax = hkGruppenMax(st, grp);
+      let kurz, name = gruppenName(grp);
+      const m = dl ? null : /^\s*(?:Aufgabe|Task|Teilaufgabe|Teil|Part)?\s*([0-9]+(?:\.[0-9]+)?[a-z]?)\b/i.exec(grp.titel || "");
+      if (m) kurz = m[1];                                   // „Task 4 – Mediation“ → 4
+      else if (sec.groups.length === 1) kurz = kurzSec[si];
+      else if (dl) kurz = kurzSec[si] + "abcdefghij"[gi % 10];
+      else kurz = kurzSec[si] + "." + (gi + 1);
+      if (sec.groups.length === 1 && (dl || !name)) name = railName(sec);
+      out.push({ key: gkey, sec, si, kurz, name, pts: gmax ? Math.min(summe, gmax) : summe,
+                 max: gmax || grp.max, n, of, dl, nr: !!m, titel: grp.titel || sec.titel });
     });
   });
-  return { n, of };
+  return out;
 }
+function standKlasse(st, a) { return st.a ? "" : (a.of && a.n === a.of ? "done" : (a.n ? "part" : "")); }
 function railAktuell() {
-  const hs = Array.from(document.querySelectorAll("#sections h2[data-aufg]"));
+  const hs = Array.from(document.querySelectorAll("#sections [data-aufg]"));
   if (!hs.length) return null;
   const kopf = document.querySelector(".top").getBoundingClientRect().height;
   if (amEnde()) return hs[hs.length - 1].dataset.aufg;
@@ -1945,31 +2113,41 @@ function railAktuell() {
   hs.forEach(h => { if (h.getBoundingClientRect().top <= kopf + 60) cur = h.dataset.aufg; });
   return cur;
 }
+// iPhone: Knöpfe am rechten Rand - je Teilaufgabe (Task 1, 2, 3, DL a …),
+// bei sehr vielen Teilaufgaben je Abschnitt wie früher.
 function renderRail() {
   const rail = document.getElementById("aufgRail"), fab = document.getElementById("fokusFab");
   const an = view === "bewerten" && !!CFG && !!state;
-  rail.hidden = !an || CFG.sections.length < 2;
+  const liste = an ? aufgabenListe(state.students[idx]) : [];
+  rail.hidden = !an || liste.length < 2;
   fab.hidden = !an;
   document.body.classList.toggle("mitRail", an);
+  renderNav();
   if (!an) { fokusSchliessen(); return; }
   const st = state.students[idx], aktiv = activeFields(st);
   if (!rail.hidden) {
     rail.innerHTML = "";
-    const kurz = railKurz();
-    CFG.sections.forEach((sec, i) => {
-      const s = railStand(st, sec, aktiv);
+    const knopf = (key, kurz, name, punkte, klasse, titel) => {
       const b = document.createElement("button");
-      b.type = "button"; b.dataset.aufg = sec.key;
-      b.className = st.a ? "" : (s.of && s.n === s.of ? "done" : (s.n ? "part" : ""));
+      b.type = "button"; b.dataset.aufg = key; b.className = klasse;
       b.innerHTML = '<span class="rk"></span><span class="rn"></span><span class="rp"></span>';
-      b.querySelector(".rk").textContent = kurz[i];
-      b.querySelector(".rn").textContent = railName(sec);
-      b.querySelector(".rp").textContent = fmtP(sectionTotal(st, sec, aktiv)) + "/" + fmtP(sec.max);
-      b.title = sec.titel;
-      b.setAttribute("aria-label", sec.titel);
-      b.onclick = () => zuAufgabe(sec.key);
+      b.querySelector(".rk").textContent = kurz;
+      b.querySelector(".rn").textContent = name;
+      b.querySelector(".rp").textContent = punkte;
+      b.title = titel; b.setAttribute("aria-label", titel);
+      b.onclick = () => zuAufgabe(key);
       rail.appendChild(b);
-    });
+    };
+    if (liste.length <= 10) {
+      liste.forEach(a => knopf(a.key, a.kurz, a.name, fmtP(a.pts) + "/" + fmtP(a.max), standKlasse(st, a), a.titel));
+    } else {
+      const kurz = railKurz();
+      CFG.sections.forEach((sec, i) => {
+        const teil = liste.filter(a => a.sec === sec);
+        const s = { n: teil.reduce((x, a) => x + a.n, 0), of: teil.reduce((x, a) => x + a.of, 0) };
+        knopf(sec.key, kurz[i], railName(sec), fmtP(sectionTotal(st, sec, aktiv)) + "/" + fmtP(sec.max), standKlasse(st, s), sec.titel);
+      });
+    }
     const f = document.createElement("button");
     f.type = "button"; f.className = "fk";
     f.innerHTML = '<span class="rk">✎</span><span class="rn">Fokus</span>';
@@ -1981,18 +2159,134 @@ function renderRail() {
   railMarkieren();
 }
 function railMarkieren() {
-  const rail = document.getElementById("aufgRail");
-  if (rail.hidden) return;
+  const top = document.querySelector(".top");
+  if (top) document.documentElement.style.setProperty("--kopfH", top.getBoundingClientRect().height + "px");
+  if (view !== "bewerten") return;
   const cur = railAktuell();
-  rail.querySelectorAll("button[data-aufg]").forEach(b => b.classList.toggle("cur", b.dataset.aufg === cur));
+  if (!cur) return;
+  document.querySelectorAll("#aufgRail button[data-aufg], #appNav button[data-aufg]").forEach(b =>
+    b.classList.toggle(b.closest("#appNav") ? "an" : "cur", b.dataset.aufg === cur || cur.indexOf(b.dataset.aufg + ":") === 0));
 }
 function zuAufgabe(key) {
-  const h = document.querySelector('#sections h2[data-aufg="' + key + '"]');
+  const h = document.querySelector('#sections [data-aufg="' + key + '"]') ||
+            document.querySelector('#sections [data-aufg^="' + key + ':"]');
   if (!h) return;
   clearTimeout(scrollTimer);
   const kopf = document.querySelector(".top").getBoundingClientRect().height;
-  const y = h.getBoundingClientRect().top + window.scrollY - kopf - 8;
+  // Erste Teilaufgabe eines Abschnitts: mit der Abschnittsüberschrift darüber
+  const vor = h.previousElementSibling;
+  const ziel = (vor && vor.tagName === "H2") ? vor : h;
+  const y = ziel.getBoundingClientRect().top + window.scrollY - kopf - 8;
   window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+}
+
+/* ---------------- Leiste links (Laptop) ----------------
+   Übersicht: Kurse nach Sek I / Sek II (Tipp filtert die Übersicht),
+   Bald anstehend, Nachschriften, Erledigt, Einstellungen.
+   Bewerten: Lernende mit Blättern, alle Abschnitte mit ihren Teilaufgaben
+   (Task 1, 2, 3, Bereiche der Darstellungsleistung …), Fokus. */
+function navKnopf(nav, opt) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "it" + (opt.sub ? " sub" : "") + (opt.an ? " an" : "") + (opt.cls ? " " + opt.cls : "");
+  if (opt.key) b.dataset.aufg = opt.key;
+  if (opt.farbe) { const k = document.createElement("span"); k.className = "kp"; k.style.background = opt.farbe; b.appendChild(k); }
+  if (opt.stand !== undefined) { const k = document.createElement("span"); k.className = "st " + opt.stand; b.appendChild(k); }
+  const t = document.createElement("span"); t.className = "tn"; t.textContent = opt.text; b.appendChild(t);
+  if (opt.p !== undefined && opt.p !== "") {
+    const p = document.createElement("span"); p.className = "p" + (opt.pRot ? " rot" : ""); p.textContent = opt.p; b.appendChild(p);
+  }
+  if (opt.title) b.title = opt.title;
+  b.onclick = opt.click;
+  nav.appendChild(b);
+  return b;
+}
+function navGruppe(nav, text, rechts) {
+  const d = document.createElement("div");
+  d.className = "gr";
+  d.textContent = text;
+  if (rechts !== undefined) { const s = document.createElement("span"); s.textContent = rechts; d.appendChild(s); }
+  nav.appendChild(d);
+}
+function zurUebersicht(danach) {
+  if (view !== "klausuren") setView("klausuren");
+  if (danach) setTimeout(danach, 30);
+}
+function renderNav() {
+  const nav = document.getElementById("appNav");
+  if (!nav) return;
+  nav.innerHTML = "";
+  const marke = document.createElement("div");
+  marke.className = "marke";
+  marke.innerHTML = "<i>K</i>";
+  marke.appendChild(document.createTextNode("Klausurmanager"));
+  nav.appendChild(marke);
+  if (view === "bewerten" && CFG && state && state.students[idx]) navBewerten(nav);
+  else navUebersicht(nav);
+}
+function navUebersicht(nav) {
+  const offenJe = k => catalog.filter(e => e.kurs === k && !istFertig(e) && !e.nachschrift_von).length;
+  navKnopf(nav, { text: "Übersicht", an: view === "klausuren" && !kursFilter, click: () => kursFilterSetzen(null) });
+  if (!document.getElementById("baldWrap").hidden || view !== "klausuren")
+    navKnopf(nav, { text: "Bald anstehend", click: () => zurUebersicht(() => abschnittZeigen("baldWrap")) });
+  navKnopf(nav, { text: "Nachschriften", p: kpiNs ? String(kpiNs) : "", pRot: true,
+                  click: () => zurUebersicht(() => abschnittZeigen("nsWrap")) });
+  if (CFG && view !== "klausuren") {
+    navGruppe(nav, "Geöffnet");
+    navKnopf(nav, { text: CFG.meta.exam_title, farbe: kursFarbe(CFG.meta.kurs), an: true, title: CFG.meta.kurs,
+                    click: () => setView("bewerten") });
+  }
+  const kurse = alleKurse();
+  ["Sek I", "Sek II"].forEach(sek => {
+    const liste = kurse.filter(k => kursInfo(k).sek === sek);
+    if (!liste.length) return;
+    navGruppe(nav, sek);
+    liste.forEach(k => {
+      const n = offenJe(k);
+      navKnopf(nav, { text: kursName(k), farbe: kursFarbe(k), p: n ? String(n) : "", title: k,
+                      an: view === "klausuren" && kursFilter === k, click: () => kursFilterSetzen(k) });
+    });
+  });
+  navGruppe(nav, "Archiv");
+  navKnopf(nav, { text: "Erledigt", click: () => zurUebersicht(() => abschnittZeigen("abgWrap")) });
+  navKnopf(nav, { text: "Einstellungen", click: () => zurUebersicht(() => abschnittZeigen("einstellungen")) });
+  navKnopf(nav, { text: "Aktualisieren", click: () => { flash("Aktualisiere …"); setTimeout(() => location.reload(), 150); } });
+}
+function navBewerten(nav) {
+  const st = state.students[idx];
+  navKnopf(nav, { text: "‹ Übersicht", click: () => setView("klausuren") });
+  navGruppe(nav, "Lernende");
+  const lern = document.createElement("div");
+  lern.className = "lern";
+  const nm = document.createElement("div");
+  nm.className = "nm";
+  const person = kursliste[idx];
+  nm.innerHTML = person ? personNameHtml(person) : escHtml(st.k || "—");
+  const sm = document.createElement("small");
+  sm.textContent = (idx + 1) + " von " + state.students.length + (st.a ? " · fehlt" : "");
+  nm.appendChild(sm);
+  const zurueck = document.createElement("button"), vor = document.createElement("button");
+  zurueck.type = vor.type = "button";
+  zurueck.textContent = "‹"; vor.textContent = "›";
+  zurueck.setAttribute("aria-label", "Vorherige Arbeit"); vor.setAttribute("aria-label", "Nächste Arbeit");
+  zurueck.disabled = idx === 0; vor.disabled = idx >= state.students.length - 1;
+  zurueck.onclick = () => { if (idx > 0) { idx--; setView("bewerten"); } };
+  vor.onclick = () => { if (idx < state.students.length - 1) { idx++; setView("bewerten"); } };
+  lern.append(nm, zurueck, vor);
+  nav.appendChild(lern);
+  const liste = aufgabenListe(st), kurz = railKurz(), aktiv = activeFields(st);
+  CFG.sections.forEach((sec, si) => {
+    navGruppe(nav, abschnittKopf(sec, kurz[si]), fmtP(sectionTotal(st, sec, aktiv)) + "/" + fmtP(sec.max));
+    liste.filter(a => a.sec === sec).forEach(a => {
+      const zahl = a.nr;
+      navKnopf(nav, { sub: true, key: a.key, stand: standKlasse(st, a),
+                      text: (zahl ? a.kurz + " · " : "") + a.name,
+                      p: (a.n ? fmtP(a.pts) : "–") + "/" + fmtP(a.max), title: a.titel,
+                      click: () => zuAufgabe(a.key) });
+    });
+  });
+  const fk = navKnopf(nav, { text: "✎ Fokusschwerpunkt", cls: "fk", click: fokusOeffnen });
+  fk.classList.toggle("voll", !!String(st.f || "").trim());
 }
 
 /* ---------------- Fokusschwerpunkt-Blatt ---------------- */
@@ -2077,6 +2371,10 @@ function istFertig(e) {
 const KURS_PALETTE = ["#1d4ed8", "#047857", "#b45309", "#7c3aed", "#be123c",
                       "#0e7490", "#4d7c0f", "#a21caf", "#c2410c", "#334155"];
 function kursFarbe(kurs) {
+  // Zuerst die Farbe des Kurses im Notenheft (kommt mit termine.json), damit
+  // jede Lerngruppe überall gleich aussieht - Notenheft, EWH-Versand, App.
+  const nh = (nhFarben || {})[kursSchluessel(kurs, fachVon(kurs))];
+  if (nh) return nh;
   const farben = lsGet(K_FARBEN) || {};
   if (!farben[kurs]) {
     const belegt = Object.values(farben);
@@ -2085,6 +2383,49 @@ function kursFarbe(kurs) {
     lsSet(K_FARBEN, farben);
   }
   return farben[kurs];
+}
+/* ---------------- Kurse: Anzeige, Reihenfolge, Filter ----------------
+   Kursbezeichnungen sind im Katalog uneinheitlich („D GK Q2“, „E-6c“,
+   „E LK Q1“). Angezeigt wird einheitlich „Q2 · Deutsch GK“, „6c · Englisch“;
+   sortiert nach Jahrgang (5 … 10, EF, Q1, Q2), dann Fach. Gespeichert und
+   verglichen wird weiter mit der Original-Bezeichnung. */
+const K_NHFARBEN = "ewh:app:nhfarben";
+let nhFarben = lsGet(K_NHFARBEN) || {};
+let kursFilter = null;
+function fachVon(kurs) {
+  const e = catalog.find(x => x.kurs === kurs && x.fach) || (termine || []).find(t => t.kurs === kurs && t.fach);
+  return e ? e.fach : "";
+}
+function kursInfo(kurs) {
+  const fach = fachVon(kurs);
+  const s = kursSchluessel(kurs, fach).split("|");
+  const stufe = s[0], art = s[2];
+  let jg = 99;
+  if (stufe === "ef") jg = 11; else if (stufe === "q1") jg = 12; else if (stufe === "q2") jg = 13;
+  else { const m = /^(\d+)/.exec(stufe); if (m) jg = +m[1]; }
+  const fachTxt = fach || (s[1] ? s[1][0].toUpperCase() + s[1].slice(1) : "");
+  const stufeTxt = /^(ef|q1|q2)$/.test(stufe) ? stufe.toUpperCase() : stufe;
+  const name = stufe ? (stufeTxt + " · " + fachTxt + (art ? " " + art.toUpperCase() : "")).replace(/ · $/, "") : kurs;
+  return { jg, stufe, fach: fachTxt, name, kurz: stufe ? stufeTxt + " " + (fachTxt[0] || "") + (art ? " " + art.toUpperCase() : "") : kurs,
+           sek: jg >= 11 && jg <= 13 ? "Sek II" : "Sek I" };
+}
+function kursName(kurs) { return kursInfo(kurs).name; }
+function kursVergleich(a, b) {
+  const x = kursInfo(a), y = kursInfo(b);
+  return x.jg - y.jg || x.stufe.localeCompare(y.stufe) || x.fach.localeCompare(y.fach) || a.localeCompare(b);
+}
+function datumVergleich(x, y) { return parseDatum(x.datum) < parseDatum(y.datum) ? -1 : (parseDatum(x.datum) > parseDatum(y.datum) ? 1 : 0); }
+function imFilter(kurs) { return !kursFilter || kurs === kursFilter; }
+// Alle Kurse des Katalogs (ohne Notentest), sortiert
+function alleKurse() {
+  const k = [];
+  catalog.forEach(e => { if (!/^ewh-notentest-/.test(e.id) && k.indexOf(e.kurs) < 0) k.push(e.kurs); });
+  return k.sort(kursVergleich);
+}
+function kursFilterSetzen(k) {
+  kursFilter = (k && k !== kursFilter) ? k : null;
+  if (view !== "klausuren") setView("klausuren"); else { renderExamList(); renderNav(); }
+  window.scrollTo(0, 0);
 }
 /* ---------------- Abgeschlossen + Schnitt ----------------
    Schnitt wie in Excel (Notenspiegel "Durchschnitt (Notenwert)"): Notenwert
@@ -2199,14 +2540,14 @@ function inhalteVon(e) {
 function renderAbgeschlossen() {
   const wrap = document.getElementById("abgWrap"), host = document.getElementById("abgList");
   const kurse = [];
-  catalog.forEach(e => { if (istAbgeschlossen(e) && kurse.indexOf(e.kurs) < 0) kurse.push(e.kurs); });
+  catalog.forEach(e => { if (istAbgeschlossen(e) && imFilter(e.kurs) && kurse.indexOf(e.kurs) < 0) kurse.push(e.kurs); });
   host.innerHTML = "";
   wrap.hidden = !kurse.length;
-  kurse.sort().forEach(k => {
+  kurse.sort(kursVergleich).forEach(k => {
     const h = document.createElement("div");
     h.className = "kursKopf klein";
-    h.textContent = k;
-    h.style.background = kursFarbe(k);
+    h.textContent = kursName(k);
+    h.style.setProperty("--kf", kursFarbe(k));
     if (!host.childNodes.length) h.style.marginTop = "0";
     host.appendChild(h);
     // Alle Arbeiten dieser Lerngruppe im Schuljahr, nach Datum nummeriert
@@ -2270,25 +2611,18 @@ function renderAbgeschlossen() {
       });
   });
 }
+// Kacheln: Kurse nach Jahrgang und Fach, je Kurs die Arbeiten nach Datum.
+// Der Kurs steht farbig in der Kachel selbst (Streifen oben + Name).
 function renderGruppierteListe(host, liste, istFertigFlag, neuIds) {
   host.innerHTML = "";
-  const kurse = [];
-  liste.forEach(e => { if (kurse.indexOf(e.kurs) < 0) kurse.push(e.kurs); });
-  kurse.sort();
-  kurse.forEach(k => {
-    const h = document.createElement("div");
-    h.className = "kursKopf";
-    h.textContent = k;
-    h.style.background = kursFarbe(k);
-    if (!host.childNodes.length) h.style.marginTop = "0";
-    host.appendChild(h);
-    liste.filter(e => e.kurs === k).forEach(e => host.appendChild(examRow(e, istFertigFlag, neuIds)));
-  });
+  liste.slice().sort((x, y) => kursVergleich(x.kurs, y.kurs) || datumVergleich(x, y))
+    .forEach(e => host.appendChild(examRow(e, istFertigFlag, neuIds, true)));
 }
 function renderExamList() {
   const host = document.getElementById("examList");
   host.innerHTML = "";
-  if (!catalog.length) { host.innerHTML = '<p class="muted" style="margin:0">Noch keine Klausuren hinterlegt.</p>'; return; }
+  renderKursChips();
+  if (!catalog.length) { host.innerHTML = '<p class="muted" style="margin:0">Noch keine Klausuren hinterlegt.</p>'; renderNav(); return; }
   // "NEU"-Badge: Klausuren, die seit dem letzten Oeffnen der App neu im
   // Katalog aufgetaucht sind - rein lokal per localStorage, kein Server/Push
   // noetig. Nach dem Rendern gilt der aktuelle Katalogstand als gesehen.
@@ -2296,10 +2630,10 @@ function renderExamList() {
   const neuIds = catalog.filter(e => gesehen.indexOf(e.id) < 0).map(e => e.id);
   // Eigene Nachschrift-Klausuren stehen nicht bei den regulaeren Klausuren,
   // sondern im Bereich "Nachschriften" - bis sie fertig korrigiert sind.
-  const offen = catalog.filter(e => !istFertig(e) && !e.nachschrift_von);
+  const offen = catalog.filter(e => !istFertig(e) && !e.nachschrift_von && imFilter(e.kurs));
   // Ganz abgeschlossen (auch alle Nachschriften erledigt): unten unter
   // "Abgeschlossen" je Lerngruppe - nicht mehr bei "Fertig korrigiert".
-  const fertig = catalog.filter(e => istFertig(e) && !istAbgeschlossen(e) &&
+  const fertig = catalog.filter(e => istFertig(e) && !istAbgeschlossen(e) && imFilter(e.kurs) &&
     !(e.nachschrift_von && istAbgeschlossen(catalog.find(x => x.id === e.nachschrift_von) || {})));
   if (!offen.length) host.innerHTML = '<p class="muted" style="margin:0">Alles korrigiert.</p>';
   else renderGruppierteListe(host, offen, false, neuIds);
@@ -2311,8 +2645,75 @@ function renderExamList() {
   renderNsBereich();
   renderAbgeschlossen();
   renderBald();
+  renderKennzahlen(offen);
+  renderNav();
   lsSet(K_SEEN, catalog.map(e => e.id));
   refreshNachschriftenBadge();
+}
+// Kennzahlen über den Kacheln: was ist noch zu tun?
+let kpiNs = 0, kpiTermin = null;
+function renderKennzahlen(offen) {
+  const host = document.getElementById("kpis");
+  if (!host) return;
+  offen = offen || catalog.filter(e => !istFertig(e) && !e.nachschrift_von && imFilter(e.kurs));
+  let zuTun = 0, bekannt = false;
+  offen.forEach(e => {
+    const pr = examProgress(e);
+    if (pr) { zuTun += pr.aktiv - pr.fertig; bekannt = true; }
+    else if (Array.isArray(e.kuerzel)) { zuTun += e.kuerzel.length; bekannt = true; }
+  });
+  const kacheln = [
+    { t: "In Korrektur", w: String(offen.length), ziel: "examListH" },
+    { t: "Noch zu bewerten", w: bekannt ? zuTun + (zuTun === 1 ? " Arbeit" : " Arbeiten") : "–", cls: zuTun ? "warn" : "", ziel: "examListH" },
+    { t: "Nachschriften offen", w: String(kpiNs), cls: kpiNs ? "rot" : "", ziel: "nsWrap" },
+    { t: "Nächster Termin", w: kpiTermin ? kpiTermin.d + " · " + kpiTermin.k : "–", cls: "klein", ziel: "baldWrap" },
+  ];
+  host.innerHTML = "";
+  kacheln.forEach(k => {
+    const d = document.createElement("div");
+    d.className = "kpi";
+    d.innerHTML = "<small></small><b></b>";
+    d.querySelector("small").textContent = k.t;
+    const b = d.querySelector("b");
+    b.textContent = k.w;
+    if (k.cls) b.className = k.cls;
+    d.onclick = () => abschnittZeigen(k.ziel);
+    host.appendChild(d);
+  });
+  const fz = document.getElementById("filterZeile");
+  fz.hidden = !kursFilter;
+  if (kursFilter) {
+    fz.innerHTML = "<span>Nur</span><b></b><button type=\"button\">Alle Kurse</button>";
+    fz.style.setProperty("--kf", kursFarbe(kursFilter));
+    fz.querySelector("b").textContent = kursName(kursFilter);
+    fz.querySelector("button").onclick = () => kursFilterSetzen(null);
+  }
+}
+function abschnittZeigen(id) {
+  const el = document.getElementById(id);
+  if (!el || el.hidden) return;
+  if (el.tagName === "DETAILS") el.open = true;
+  const kopf = document.querySelector(".top").getBoundingClientRect().height;
+  window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - kopf - 8), behavior: "smooth" });
+}
+// iPhone: Kurse als Chips über der Übersicht (am Laptop steht das in der Leiste)
+function renderKursChips() {
+  const host = document.getElementById("kursChips");
+  if (!host) return;
+  host.innerHTML = "";
+  const kurse = alleKurse();
+  host.hidden = kurse.length < 2;
+  const chip = (text, k) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(k ? kursFilter === k : !kursFilter));
+    if (k) { b.style.setProperty("--kf", kursFarbe(k)); b.appendChild(document.createElement("i")); }
+    b.appendChild(document.createTextNode(text));
+    b.onclick = () => kursFilterSetzen(k);
+    host.appendChild(b);
+  };
+  chip("Alle Kurse", null);
+  kurse.forEach(k => chip(kursInfo(k).kurz, k));
 }
 /* ---------------- Bald anstehend (Termine aus dem Notenheft) ----------------
    klausuren/termine.json schreibt der PC stündlich (klausurtermine.py): nur
@@ -2327,9 +2728,16 @@ async function loadTermine() {
   try {
     const res = await fetch("klausuren/termine.json?t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) return;
-    termine = (await res.json()).termine || [];
+    const daten = await res.json();
+    termine = daten.termine || [];
     lsSet(K_TERMINE, termine);
+    const farben = daten.farben || {};
+    if (JSON.stringify(farben) !== JSON.stringify(nhFarben)) {
+      nhFarben = farben; lsSet(K_NHFARBEN, farben);
+      if (view === "klausuren") { renderExamList(); return; }
+    }
     renderBald();
+    if (view === "klausuren") renderKennzahlen();
   } catch (e) { /* offline: gespeicherte Termine bleiben */ }
 }
 // Gleiche Regel wie kurs_schluessel() in klausurtermine.py
@@ -2383,7 +2791,10 @@ function renderBald() {
   // Kommende Arbeiten; geschriebene nur, solange der Erwartungshorizont fehlt (3 Wochen)
   const liste = termineVerknuepft().map(t => Object.assign(t, { d: datumAus(t.datum) }))
     .filter(t => t.d && (t.d >= heute || (!t.eintrag && (heute - t.d) / 864e5 <= 21)))
+    .filter(t => !kursFilter || kursSchluessel(t.kurs, t.fach) === kursSchluessel(kursFilter, fachVon(kursFilter)))
     .sort((a, b) => a.d - b.d);
+  const naechster = liste.find(t => t.d >= heute);
+  kpiTermin = naechster ? { d: naechster.datum.slice(0, 6), k: kursInfo(naechster.kurs).kurz } : null;
   wrap.hidden = !liste.length;
   host.innerHTML = "";
   liste.forEach(t => {
@@ -2403,7 +2814,7 @@ function renderBald() {
     const punkt = document.createElement("span");
     punkt.className = "baldPunkt"; punkt.style.background = kursFarbe(t.kurs);
     mitte.appendChild(punkt);
-    mitte.appendChild(document.createTextNode((FLAGGE_JE_FACH[t.fach] ? FLAGGE_JE_FACH[t.fach] + " " : "") + t.kurs));
+    mitte.appendChild(document.createTextNode(kursName(t.kurs)));
     const klein = document.createElement("small");
     klein.textContent = t.art + (t.eintrag ? " · " + (t.eintrag.oberthema || t.eintrag.titel) : "");
     mitte.appendChild(klein);
@@ -2552,6 +2963,7 @@ function renderNsBereich() {
   const einzeln = nsOffeneArbeiten();
   const offen = nsUnentschieden();
   host.innerHTML = "";
+  kpiNs = 0;
   wrap.hidden = !klausuren.length && !fehlend.length && !einzeln.length && !offen.length;
   if (wrap.hidden) return;
   // Kacheln erst sammeln, dann nach Kurs gruppiert mit farbigem Kasten ausgeben
@@ -2612,18 +3024,30 @@ function renderNsBereich() {
       () => loadExam(e, alle[0].i)));
   });
   const kurse = [];
-  kacheln.forEach(x => { if (kurse.indexOf(x.kurs) < 0) kurse.push(x.kurs); });
-  kurse.sort().forEach(k => {
+  kacheln.forEach(x => { if (imFilter(x.kurs) && kurse.indexOf(x.kurs) < 0) kurse.push(x.kurs); });
+  kpiNs = kacheln.filter(x => imFilter(x.kurs)).length;
+  if (!kurse.length) { wrap.hidden = true; return; }
+  kurse.sort(kursVergleich).forEach(k => {
     const h = document.createElement("div");
     h.className = "kursKopf klein";
-    h.textContent = k;
-    h.style.background = kursFarbe(k);
+    h.textContent = kursName(k);
+    h.style.setProperty("--kf", kursFarbe(k));
     if (!host.childNodes.length) h.style.marginTop = "0";
     host.appendChild(h);
     kacheln.filter(x => x.kurs === k).forEach(x => host.appendChild(x.el));
   });
 }
-function examRow(e, istFertigFlag, neuIds) {
+// Fortschrittsring für die Kacheln (fertig / zu bewerten)
+function ringSvg(fertig, aktiv, farbe) {
+  const r = 22, u = 2 * Math.PI * r, f = aktiv ? Math.min(1, fertig / aktiv) : 0;
+  return '<svg class="ring" viewBox="0 0 54 54" aria-hidden="true">' +
+    '<circle cx="27" cy="27" r="' + r + '" fill="none" stroke="#e5e9ee" stroke-width="5"/>' +
+    '<circle cx="27" cy="27" r="' + r + '" fill="none" stroke="' + farbe + '" stroke-width="5" stroke-linecap="round" ' +
+    'stroke-dasharray="' + (u * f).toFixed(1) + ' ' + u.toFixed(1) + '" transform="rotate(-90 27 27)"/>' +
+    '<text x="27" y="31" text-anchor="middle" font-size="' + (aktiv >= 10 ? 11 : 12) + '" font-family="ui-monospace,Menlo,monospace" ' +
+    'font-weight="700" fill="#14212e">' + fertig + "/" + aktiv + "</text></svg>";
+}
+function examRow(e, istFertigFlag, neuIds, kachel) {
   const pr = examProgress(e);
   const row = document.createElement("div");
   // Ampel: rot = offen, gelb-orange = angefangen, gruen = fertig.
@@ -2633,7 +3057,7 @@ function examRow(e, istFertigFlag, neuIds) {
                   '<span class="sname"></span><span class="sstate"></span>';
   const n = row.querySelector(".sname");
   const flagge = FLAGGE_JE_FACH[e.fach];
-  n.textContent = (flagge ? flagge + " " : "") + e.titel;
+  n.textContent = (flagge && !kachel ? flagge + " " : "") + e.titel;
   if (neuIds && neuIds.indexOf(e.id) >= 0) {
     const badge = document.createElement("span");
     badge.className = "neu-badge";
@@ -2641,15 +3065,24 @@ function examRow(e, istFertigFlag, neuIds) {
     n.appendChild(badge);
   }
   const s = document.createElement("small");
-  s.textContent = e.kurs + " · " + e.datum + (istFertigFlag && e.fertig_am ? " · fertig " + e.fertig_am : "");
+  s.textContent = (kachel ? "" : e.kurs + " · ") + e.datum + (istFertigFlag && e.fertig_am ? " · fertig " + e.fertig_am : "");
   n.appendChild(s);
+  if (kachel) {
+    row.classList.add("kachel");
+    row.style.setProperty("--kf", kursFarbe(e.kurs));
+    const kk = document.createElement("span");
+    kk.className = "kachelKurs";
+    kk.textContent = kursName(e.kurs);
+    n.insertBefore(kk, n.firstChild);
+  }
 
   const st = row.querySelector(".sstate");
   if (pr) {
     // Stand auf DIESEM Geraet - immer aktuell, unabhaengig davon, was der
     // Katalog vom letzten PC-Auswertungslauf noch weiss.
     const pct = pr.aktiv ? Math.round(pr.fertig / pr.aktiv * 100) : 0;
-    st.textContent = pr.fertig + "/" + pr.aktiv + " fertig · " + pct + "%";
+    if (kachel) st.innerHTML = ringSvg(pr.fertig, pr.aktiv, istFertigFlag ? "#65a30d" : kursFarbe(e.kurs));
+    else st.textContent = pr.fertig + "/" + pr.aktiv + " fertig · " + pct + "%";
     const bar = document.createElement("div");
     bar.className = "pbar";
     const teilBar = (cls, anz) => {
@@ -2718,6 +3151,9 @@ function examRow(e, istFertigFlag, neuIds) {
     st.className = "sstate sdone";
     st.textContent = (e.bewertet != null ? e.bewertet + " bewertet" : "fertig") +
                      (e.fehlend ? " · " + e.fehlend + " fehlend" : "");
+  } else if (kachel) {
+    const n = Array.isArray(e.kuerzel) ? e.kuerzel.length : 0;
+    st.innerHTML = n ? ringSvg(0, n, kursFarbe(e.kurs)) : '<div class="ringLeer">noch nicht<br>begonnen</div>';
   } else {
     st.textContent = "noch nicht begonnen";
   }
@@ -2957,6 +3393,7 @@ function exportFilename() {
 }
 function setView(v) {
   view = v;
+  document.body.dataset.view = v;
   document.documentElement.classList.toggle("ptrAktiv", v === "klausuren");
   document.getElementById("viewKlausuren").hidden = (v !== "klausuren");
   document.getElementById("viewKurs").hidden = (v !== "kurs");
@@ -3756,6 +4193,9 @@ function tastaturEinrichten() {
   document.getElementById("ctxPrev").onclick = () => { if (idx > 0) { idx--; setView("bewerten"); } };
   document.getElementById("ctxNext").onclick = () => { if (idx < state.students.length - 1) { idx++; setView("bewerten"); } };
   document.getElementById("ctxOffen").onclick = zumNaechstenOffenen;
+  document.getElementById("gradeOffen").onclick = zumNaechstenOffenen;
+  document.body.dataset.view = view;
+  window.addEventListener("resize", () => { if (view === "bewerten") renderRail(); });
   document.getElementById("ctxJump").onclick = () => {
     window.scrollTo({ top: amEnde() ? 0 : document.documentElement.scrollHeight, behavior: "smooth" });
   };
