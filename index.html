@@ -377,7 +377,15 @@ h2{font-size:15px;letter-spacing:0;text-transform:none;border-bottom:1px solid v
 .unbKopf span small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .unbKopf b{flex:none;font-family:var(--mono);font-size:13px;color:#c00000;white-space:nowrap}
 .unbFlagge{display:table;margin-top:5px;font-size:11.5px;font-weight:700;color:#fff;background:#c00000;border-radius:5px;padding:2px 7px}
-.unbChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.unbChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.fnZeile{margin-top:8px}
+.fnGrund{font-size:12px;font-weight:650;color:var(--soft)}
+.fnDim{position:fixed;inset:0;z-index:80;background:rgba(20,33,46,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.fnBox{background:var(--card);border-radius:14px;border-top:5px solid #c00000;padding:16px 18px;max-width:520px;width:100%;max-height:86vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.fnBox h3{margin:0 0 6px;color:#c00000}
+.fnBox p{margin:0 0 4px}
+.fnKnoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.fnKnoepfe .btn{flex:1 1 auto}
 .unbChips button{border:1px solid #f0b7b7;background:#fff5f5;color:#8a1010;border-radius:7px;padding:4px 9px;font-size:13px;font-weight:600;cursor:pointer}
 .unbChips button small{font-family:var(--mono);font-weight:400;color:var(--soft);margin-left:5px;font-size:11px}
 .unbChips button.mehr{background:transparent;border-style:dashed;color:var(--soft);font-weight:500}
@@ -533,7 +541,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <div class="filterZeile" id="filterZeile" hidden></div>
     <div class="kpis" id="kpis"></div>
     <div id="unbWrap" hidden>
-      <h2>Noch nicht bewertet</h2>
+      <h2>Fehlende Noten</h2>
       <div class="card" id="unbList"></div>
     </div>
     <h2 id="examListH">In Korrektur</h2>
@@ -745,7 +753,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "6a4e9c23f765";
+const APP_STAND = "19ee5d15b33a";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -1168,10 +1176,18 @@ function missRowEl(e, a, onToggle) {
       ev.stopPropagation();
       if (a.nsart === wert) return;
       if (wert === "gleich") {
-        if (!confirm(anzeigeName(e.kurs, a.k) + " schreibt die gleiche Arbeit nach. Jetzt freischalten?\n\nDie Arbeit erscheint dann in der Übersicht unter „Nachschriften“ und wird in dieselbe Excel-Datei ausgewertet.")) return;
-        Object.assign(a, { nsart: "gleich", a: false, ng: true });
-        ck.checked = true;
-        updateAbsentStudent(e, a.i, { nsart: "gleich", a: false, ng: true });
+        const frei = () => {
+          Object.assign(a, { nsart: "gleich", a: false, ng: true });
+          ck.checked = true;
+          updateAbsentStudent(e, a.i, { nsart: "gleich", a: false, ng: true });
+          zeigeArt();
+          if (onToggle) onToggle();
+          if (view === "klausuren") { renderNsBereich(); renderExamList(); }
+        };
+        vorFreischalten(e, a.i, frei, () => {
+          if (confirm(anzeigeName(e.kurs, a.k) + " schreibt die gleiche Arbeit nach. Jetzt freischalten?\n\nDie Arbeit erscheint dann in der Übersicht unter „Nachschriften“ und wird in dieselbe Excel-Datei ausgewertet.")) frei();
+        });
+        return;
       } else {
         if (a.gesetzt && !confirm("In dieser Arbeit stehen bereits Punkte. Sie zählen dann nicht mehr. Trotzdem auf „andere Arbeit“ umstellen?")) return;
         Object.assign(a, { nsart: "anders", a: true });
@@ -2290,12 +2306,12 @@ function renderNav() {
 }
 function navUebersicht(nav) {
   const offenJe = k => catalog.filter(e => e.kurs === k && !istFertig(e) && !e.nachschrift_von && !istKuenftig(e)).length;
-  const unbN = unbewertetListe().reduce((s, g) => s + g.n, 0);
+  const unbN = fehlendeNoten().reduce((s, g) => s + g.n, 0);
   // Immer dieselben Einträge in derselben Reihenfolge - nichts kommt je nach
   // Filter oder geöffneter Arbeit hinzu oder fällt weg, damit die Leiste beim
   // Durchklicken still steht. Zahlen gelten immer für alle Kurse.
   navKnopf(nav, { text: "Übersicht", an: view === "klausuren" && !kursFilter, click: () => kursFilterSetzen(null) });
-  navKnopf(nav, { text: "Noch zu bewerten", p: unbN ? String(unbN) : "", pRot: true,
+  navKnopf(nav, { text: "Fehlende Noten", p: unbN ? String(unbN) : "", pRot: true,
                   click: () => zurUebersicht(() => abschnittZeigen("unbWrap")) });
   navKnopf(nav, { text: "Bald anstehend", click: () => zurUebersicht(() => abschnittZeigen("baldWrap")) });
   navKnopf(nav, { text: "Nachschriften", p: nsAlle ? String(nsAlle) : "", pRot: true,
@@ -2652,8 +2668,8 @@ function renderAbgeschlossen() {
           const cfgE = lsGet(K_CFG(e.id)), dataE = examData(e);
           const wert = schnittAus(cfgE, dataE);
           sch.textContent = "Ø " + (wert === null ? "–" : wert.toFixed(2).replace(".", ","));
-          const unbG = unbewertetListe().find(g => g.e.id === e.id);
-          if (unbG) { sch.textContent = "⚠ " + unbG.n + " unbewertet · " + sch.textContent; sch.classList.add("unb"); }
+          const unbG = fehlendeNoten().find(g => g.e.id === e.id);
+          if (unbG) { sch.textContent = "⚠ " + unbG.n + (unbG.n === 1 ? " Note fehlt · " : " Noten fehlen · ") + sch.textContent; sch.classList.add("unb"); }
           const pfeil = document.createElement("span");
           pfeil.className = "abgPfeil"; pfeil.textContent = "▸";
           row.insertBefore(pfeil, row.firstChild);
@@ -2695,42 +2711,122 @@ function istKuenftig(e) {
   const pr = examProgress(e);
   return !(pr && (pr.fertig || pr.begonnen));
 }
-// Alle Arbeiten geschriebener Klausuren, die noch nicht vollständig bewertet
-// sind - auch in Klausuren, die schon als fertig markiert wurden. Nicht dabei:
-// "fehlt"-markierte und nachgeschriebene (die stehen unter "Nachschriften").
-// Je Klausur ein Eintrag; n = Zahl der offenen Arbeiten.
-function unbewertetListe() {
+// Fehlende Noten: Wer in einer geschriebenen Klausur noch keine Note hat -
+// auch in Klausuren, die schon als fertig markiert sind. Gründe:
+//   teil      nicht vollständig bewertet
+//   fehlt     hat gefehlt, gleiche oder andere Arbeit noch nicht entschieden
+//   nsneu     andere Arbeit gewählt, aber noch nicht angelegt
+//   nsgleich  gleiche Arbeit nachgeschrieben, noch nicht bewertet
+//   nsanders  eigene Nachschrift-Arbeit noch nicht bewertet
+// "erledigt" abgehakte Fehlende ohne Nachschrift zählen nicht (bewusst ohne Note).
+const FN_GRUND = {
+  teil: "Nicht vollständig bewertet",
+  fehlt: "Gefehlt – gleiche oder andere Arbeit noch offen",
+  nsneu: "Andere Arbeit noch nicht angelegt",
+  nsgleich: "Nachgeschrieben – noch nicht bewertet",
+  nsanders: "Nachschrift (andere Arbeit) – noch nicht bewertet",
+};
+function bewertStand(cfg, st) {
+  const gesetzt = Object.keys(st.p || {}).filter(f => typeof st.p[f] === "number").length;
+  const soll = cfg ? activeCount(cfg, st) : 0;
+  return { gesetzt, soll, fertig: !!soll && gesetzt >= soll };
+}
+function cfgVon(e) { return (CFG && CFG.meta.storage_id === e.id) ? CFG : lsGet(K_CFG(e.id)); }
+function fehlendeNotenVon(e) {
+  if (!e) return null;
+  const data = examData(e), cfg = cfgVon(e);
+  const liste = [];
+  let aktiv = 0, begonnen = 0;
+  if (data && data.students && data.students.length) {
+    data.students.forEach((st, i) => {
+      const k = st.k || String(i + 1).padStart(2, "0");
+      const auf = () => loadExam(e, i);
+      if (st.a) {
+        if (st.nsart === "anders") {
+          const ns = nsKlausurFuer(e, k);
+          if (!ns) { if (!st.ng) liste.push({ i, k, grund: "nsneu", auf }); return; }
+          const nd = examData(ns), j = nd && nd.students ? nd.students.findIndex(x => x.k === k) : -1;
+          const b = j >= 0 ? bewertStand(cfgVon(ns), nd.students[j]) : { gesetzt: 0, soll: 0, fertig: false };
+          if (!b.fertig) liste.push({ i, k, grund: "nsanders", gesetzt: b.gesetzt, soll: b.soll, auf: () => loadExam(ns, Math.max(0, j)) });
+        } else if (!st.ng) liste.push({ i, k, grund: "fehlt", auf });
+        return;
+      }
+      const b = bewertStand(cfg, st);
+      if (istNachgeschrieben(st)) { if (!b.fertig) liste.push({ i, k, grund: "nsgleich", gesetzt: b.gesetzt, soll: b.soll, auf }); return; }
+      aktiv++;
+      if (b.gesetzt) begonnen++;
+      if (!b.fertig) liste.push({ i, k, grund: "teil", gesetzt: b.gesetzt, soll: b.soll, auf });
+    });
+  } else if (Array.isArray(e.kuerzel)) {
+    e.kuerzel.forEach((k, i) => liste.push({ i, k, grund: "teil", gesetzt: 0, soll: 0, auf: () => loadExam(e, i) }));
+    aktiv = e.kuerzel.length;
+  } else return null;
+  if (!liste.length) return null;
+  return { e, liste, n: liste.length, aktiv, fertig: istFertig(e), unberuehrt: !begonnen && aktiv > 0 };
+}
+function fehlendeNoten() {
   const out = [];
   catalog.forEach(e => {
     if (e.nachschrift_von || istKuenftig(e) || /^ewh-notentest-/.test(e.id)) return;
-    const data = examData(e);
-    const cfg = (CFG && CFG.meta.storage_id === e.id) ? CFG : lsGet(K_CFG(e.id));
-    const liste = [];
-    let aktiv = 0;
-    if (data && data.students && data.students.length) {
-      data.students.forEach((st, i) => {
-        if (st.a || istNachgeschrieben(st)) return;
-        aktiv++;
-        const gesetzt = Object.keys(st.p || {}).filter(f => typeof st.p[f] === "number").length;
-        const soll = cfg ? activeCount(cfg, st) : 0;
-        if (soll && gesetzt >= soll) return;
-        liste.push({ i, k: st.k || String(i + 1).padStart(2, "0"), gesetzt, soll });
-      });
-    } else if (Array.isArray(e.kuerzel)) {
-      e.kuerzel.forEach((k, i) => liste.push({ i, k, gesetzt: 0, soll: 0 }));
-      aktiv = e.kuerzel.length;
-    } else return;
-    if (!liste.length) return;
-    out.push({ e, liste, n: liste.length, aktiv, fertig: istFertig(e),
-               unberuehrt: liste.length === aktiv && liste.every(x => !x.gesetzt) });
+    const g = fehlendeNotenVon(e);
+    if (g) out.push(g);
   });
   return out;
+}
+// Kürzel einer Klausur, nach Grund in Zeilen - für die Übersicht und das
+// Prüffenster vor "Als fertig markieren"/"Freischalten".
+function fehlendInhalt(g, nachKlick) {
+  const wrap = document.createElement("div");
+  const e = g.e;
+  Object.keys(FN_GRUND).forEach(grund => {
+    let teil = g.liste.filter(x => x.grund === grund);
+    if (!teil.length) return;
+    const zeile = document.createElement("div");
+    zeile.className = "fnZeile";
+    const t = document.createElement("div");
+    t.className = "fnGrund";
+    if (grund === "teil" && g.unberuehrt && teil.length === g.aktiv) {
+      t.textContent = "Noch nicht begonnen – " + teil.length + (teil.length === 1 ? " Arbeit" : " Arbeiten");
+      zeile.appendChild(t);
+      wrap.appendChild(zeile);
+      return;
+    }
+    t.textContent = FN_GRUND[grund] + " (" + teil.length + ")";
+    zeile.appendChild(t);
+    const chips = document.createElement("div");
+    chips.className = "unbChips";
+    const GRENZE = 14;
+    const chip = x => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = anzeigeName(e.kurs, x.k);
+      if (x.gesetzt) {
+        const sm = document.createElement("small");
+        sm.textContent = x.gesetzt + "/" + (x.soll || "?");
+        b.appendChild(sm);
+        b.title = x.gesetzt + " von " + (x.soll || "?") + " Kriterien bewertet";
+      } else if (grund === "teil") b.title = "Noch keine Punkte – hat die Person gefehlt, dort „fehlt“ markieren";
+      b.onclick = () => { if (nachKlick) nachKlick(); x.auf(); };
+      return b;
+    };
+    teil.slice(0, GRENZE).forEach(x => chips.appendChild(chip(x)));
+    if (teil.length > GRENZE) {
+      const mehr = document.createElement("button");
+      mehr.type = "button"; mehr.className = "mehr";
+      mehr.textContent = "+ " + (teil.length - GRENZE) + " weitere";
+      mehr.onclick = () => { mehr.remove(); teil.slice(GRENZE).forEach(x => chips.appendChild(chip(x))); };
+      chips.appendChild(mehr);
+    }
+    zeile.appendChild(chips);
+    wrap.appendChild(zeile);
+  });
+  return wrap;
 }
 function renderUnbewertet() {
   const wrap = document.getElementById("unbWrap"), host = document.getElementById("unbList");
   if (!wrap) return;
   // Als fertig markierte mit Lücken zuerst - das sind die vergessenen.
-  const gruppen = unbewertetListe().filter(g => imFilter(g.e.kurs))
+  const gruppen = fehlendeNoten().filter(g => imFilter(g.e.kurs))
     .sort((a, b) => (b.fertig - a.fertig) || kursVergleich(a.e.kurs, b.e.kurs) || datumVergleich(a.e, b.e));
   host.innerHTML = "";
   wrap.hidden = !gruppen.length;
@@ -2745,8 +2841,7 @@ function renderUnbewertet() {
     const titel = kopf.querySelector("span");
     titel.textContent = kursName(e.kurs) + " · " + (oberthemaVon(e) || e.titel);
     const klein = document.createElement("small");
-    klein.textContent = artWort(e) + " vom " + e.datum +
-      (g.unberuehrt ? " · noch nicht begonnen" : "");
+    klein.textContent = artWort(e) + " vom " + e.datum;
     titel.appendChild(klein);
     if (g.fertig) {
       const fl = document.createElement("span");
@@ -2754,41 +2849,60 @@ function renderUnbewertet() {
       fl.textContent = "⚠ als fertig markiert";
       titel.appendChild(fl);
     }
-    kopf.querySelector("b").textContent = g.n + " von " + g.aktiv + " offen";
-    kopf.onclick = () => loadExam(e, g.liste[0].i);
+    kopf.querySelector("b").textContent = g.n + (g.n === 1 ? " Note fehlt" : " Noten fehlen");
+    kopf.onclick = () => g.liste[0].auf();
     box.appendChild(kopf);
-    // Kürzel nur, wenn schon bewertet wird - bei einer ganz unberührten
-    // Klausur wären das nur alle Kürzel des Kurses.
-    if (!g.unberuehrt) {
-      const chips = document.createElement("div");
-      chips.className = "unbChips";
-      const GRENZE = 14;
-      const chip = x => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.title = x.gesetzt ? x.gesetzt + " von " + (x.soll || "?") + " Kriterien bewertet"
-                            : "Noch keine Punkte – hat die Person gefehlt, dort „fehlt“ markieren";
-        b.textContent = anzeigeName(e.kurs, x.k);
-        if (x.gesetzt) {
-          const s = document.createElement("small");
-          s.textContent = x.gesetzt + "/" + (x.soll || "?");
-          b.appendChild(s);
-        }
-        b.onclick = () => loadExam(e, x.i);
-        return b;
-      };
-      g.liste.slice(0, GRENZE).forEach(x => chips.appendChild(chip(x)));
-      if (g.liste.length > GRENZE) {
-        const mehr = document.createElement("button");
-        mehr.type = "button"; mehr.className = "mehr";
-        mehr.textContent = "+ " + (g.liste.length - GRENZE) + " weitere";
-        mehr.onclick = () => { mehr.remove(); g.liste.slice(GRENZE).forEach(x => chips.appendChild(chip(x))); };
-        chips.appendChild(mehr);
-      }
-      box.appendChild(chips);
-    }
+    box.appendChild(fehlendInhalt(g));
     host.appendChild(box);
   });
+}
+// Prüffenster: Bevor eine Klausur als fertig markiert oder eine Nachschrift
+// freigeschaltet wird, steht da, wo noch Noten fehlen.
+function fehlendDialog(g, text, okText, onOk) {
+  const dim = document.createElement("div");
+  dim.className = "fnDim";
+  const box = document.createElement("div");
+  box.className = "fnBox";
+  box.setAttribute("role", "dialog");
+  box.style.setProperty("--kf", kursFarbe(g.e.kurs));
+  const h = document.createElement("h3");
+  h.textContent = "⚠ Hier fehlen noch " + g.n + (g.n === 1 ? " Note" : " Noten");
+  const p = document.createElement("p");
+  p.className = "muted"; p.textContent = text;
+  const zu = () => dim.remove();
+  const knoepfe = document.createElement("div");
+  knoepfe.className = "fnKnoepfe";
+  const ab = document.createElement("button");
+  ab.type = "button"; ab.className = "btn primary"; ab.textContent = "Erst bewerten";
+  ab.onclick = () => { zu(); g.liste[0].auf(); };
+  const ok = document.createElement("button");
+  ok.type = "button"; ok.className = "btn quiet"; ok.textContent = okText;
+  ok.onclick = () => { zu(); onOk(); };
+  const x = document.createElement("button");
+  x.type = "button"; x.className = "btn quiet"; x.textContent = "Abbrechen";
+  x.onclick = zu;
+  knoepfe.append(ab, ok, x);
+  box.append(h, p, fehlendInhalt(g, zu), knoepfe);
+  dim.appendChild(box);
+  dim.addEventListener("click", ev => { if (ev.target === dim) zu(); });
+  document.body.appendChild(dim);
+}
+function aktuellerEintrag() {
+  const m = CFG.meta;
+  return catalog.find(x => x.id === m.storage_id) ||
+    { id: m.storage_id, kurs: m.kurs, titel: m.titel, datum: m.datum, nachschrift_von: m.nachschrift_von };
+}
+// Vor dem Freischalten einer Nachschrift: fehlende Noten der übrigen Arbeiten zeigen.
+function vorFreischalten(e, i, weiter, sonst) {
+  const g = fehlendeNotenVon(e);
+  if (g) {
+    g.liste = g.liste.filter(x => x.i !== i);
+    g.n = g.liste.length;
+    g.unberuehrt = false;
+  }
+  if (g && g.n) fehlendDialog(g, "Bevor du die Nachschrift von " + anzeigeName(e.kurs, (examData(e).students[i] || {}).k) +
+    " freischaltest: In dieser " + artWort(e) + " haben diese Arbeiten noch keine Note.", "Trotzdem freischalten", weiter);
+  else if (sonst) sonst(); else weiter();
 }
 function renderExamList() {
   const host = document.getElementById("examList");
@@ -2830,11 +2944,11 @@ function renderKennzahlen(offen) {
   if (!host) return;
   offen = offen || catalog.filter(e => !istFertig(e) && !e.nachschrift_von && !istKuenftig(e) && imFilter(e.kurs));
   let zuTun = 0;
-  unbewertetListe().filter(g => imFilter(g.e.kurs)).forEach(g => { zuTun += g.n; });
+  fehlendeNoten().filter(g => imFilter(g.e.kurs)).forEach(g => { zuTun += g.n; });
   const bekannt = true;
   const kacheln = [
     { t: "In Korrektur", w: String(offen.length), ziel: "examListH" },
-    { t: "Noch zu bewerten", w: bekannt ? zuTun + (zuTun === 1 ? " Arbeit" : " Arbeiten") : "–", cls: zuTun ? "rot" : "", ziel: "unbWrap" },
+    { t: "Fehlende Noten", w: bekannt ? zuTun + (zuTun === 1 ? " Note" : " Noten") : "–", cls: zuTun ? "rot" : "", ziel: "unbWrap" },
     { t: "Nachschriften offen", w: String(kpiNs), cls: kpiNs ? "rot" : "", ziel: "nsWrap" },
     { t: "Nächster Termin", w: kpiTermin ? kpiTermin.d + " · " + kpiTermin.k : "–", cls: "klein", ziel: "baldWrap" },
   ];
@@ -3279,7 +3393,7 @@ function examRow(e, istFertigFlag, neuIds, kachel) {
     const info = document.createElement("div");
     info.className = "pinfo";
     info.textContent = teile.length ? teile.join(" · ") : "vollständig";
-    if (istFertigFlag && ausstehend > 0) { info.className = "pinfo rot"; info.textContent = "⚠ " + ausstehend + " noch nicht bewertet"; }
+    if (istFertigFlag && ausstehend > 0) { info.className = "pinfo rot"; info.textContent = "⚠ " + ausstehend + (ausstehend === 1 ? " Note fehlt" : " Noten fehlen"); }
     row.appendChild(info);
     // Fehlende Kuerzel direkt unter der fertig korrigierten Klausur, in einem
     // ausklappbaren Bereich (sonst wird die Kachel bei vielen Fehlenden zu
@@ -4385,7 +4499,9 @@ function tastaturEinrichten() {
     const st = state.students[idx];
     // "wa" bleibt gesetzt (siehe activate()) - diese Arbeit gehoert weiterhin
     // zur Fehlend-Uebersicht, zaehlt dort aber ab jetzt als nachgeschrieben.
-    st.a = false; st.ng = true; st.nsart = "gleich"; save(); refreshNachschriftenBadge(); setView("bewerten");
+    vorFreischalten(aktuellerEintrag(), idx, () => {
+      st.a = false; st.ng = true; st.nsart = "gleich"; save(); refreshNachschriftenBadge(); setView("bewerten");
+    });
   };
   document.getElementById("kuerzelInput").addEventListener("input", e => { state.students[idx].k = e.target.value; save(); renderHead(); });
   document.getElementById("fokusInput").addEventListener("input", e => { state.students[idx].f = e.target.value; save(); fokusAnzeigen(); });
@@ -4406,12 +4522,18 @@ function tastaturEinrichten() {
   });
   document.getElementById("doneBtn").onclick = () => {
     if (!state.abgeschlossen) {
-      const offen = state.students.filter(s => { const p = filled(s); return !s.a && p.of && p.n < p.of; }).length;
-      if (offen && !confirm(offen + " Arbeit(en) sind noch nicht vollständig bewertet. Trotzdem als fertig markieren?")) return;
-      state.abgeschlossen = true;
-      state.abgeschlossen_am = new Date().toISOString();
-      delete state.aufgehoben;
-      flash("Als fertig korrigiert markiert");
+      const markieren = () => {
+        state.abgeschlossen = true;
+        state.abgeschlossen_am = new Date().toISOString();
+        delete state.aufgehoben;
+        flash("Als fertig korrigiert markiert");
+        save(); renderDoneBox(); renderExamList();
+      };
+      const g = fehlendeNotenVon(aktuellerEintrag());
+      if (g) fehlendDialog(g, "Bevor du die " + artWort(g.e) + " als fertig markierst: Diese Arbeiten haben noch keine Note.",
+                           "Trotzdem als fertig markieren", markieren);
+      else markieren();
+      return;
     } else {
       state.abgeschlossen = false; state.abgeschlossen_am = null;
       // Absicht merken: sonst holt der Katalog vom PC die Klausur gleich
