@@ -196,7 +196,11 @@
     "Comment: WSJ zu Obamas Wahl – Rassismus kein Hindernis mehr? (Sklaverei bis heute)",
     "Mediation: E-Mail – Umbenennung der Berliner Mohrenstraße nach Anton Wilhelm Amo"
    ],
-   "art": "Klausur"
+   "art": "Klausur",
+   "status": "fertig",
+   "fertig_am": "08.12.2026",
+   "bewertet": 19,
+   "fehlend": 2
   },
   {
    "id": "ewh-if-we-must-die-e-lk-q1",
