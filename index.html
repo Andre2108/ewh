@@ -714,9 +714,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
       <div class="row" id="nhRow" style="margin-bottom:11px" hidden>
         <button class="btn" id="nhBtn">An Notenheft senden</button>
       </div>
+      <p class="muted" style="margin:0 0 11px" id="nhStand" hidden></p>
       <p class="muted" style="margin:0" id="sendHint">„An PC senden" öffnet das Teilen-Menü — dort OneDrive wählen und im Ordner <b>Klausurdaten</b> ablegen. Die Datei liegt dann von selbst auf dem PC.</p>
       <p class="muted" style="margin:0" id="sendHintPc" hidden>„An PC senden" speichert direkt im OneDrive-Ordner <b>Klausurdaten</b> (beim ersten Mal einmal auswählen). <a href="#" id="ablageNeu">Ordner ändern</a></p>
-      <p class="muted" style="margin:9px 0 0" id="nhHint" hidden>„An Notenheft senden" kopiert die Noten der fertig bewerteten Arbeiten (nur Kürzel, Note, Fokus) verschlüsselt. Im Notenheft dann unter Arbeiten/Klausuren „Ergebnis einfügen".</p>
+      <p class="muted" style="margin:9px 0 0" id="nhHint" hidden>Der Notenheft-Knopf schickt nur, was seit dem letzten Senden neu fertig bewertet oder geändert wurde (nur Kürzel, Note, Fokus, verschlüsselt) – bei verbundener Synchronisierung direkt, sonst zum Einfügen im Notenheft unter Arbeiten/Klausuren „Ergebnis einfügen".</p>
       <pre id="exportBox" hidden></pre>
     </div>
     <h2>Stand wiederherstellen</h2>
@@ -753,7 +754,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "19ee5d15b33a";
+const APP_STAND = "609cca05ba9f";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -777,7 +778,7 @@ async function neueFassungPruefen() {
 }
 // Öffentlicher Schlüssel des Notenhefts (aus dem Verbindungscode) - damit
 // lässt sich nur verschlüsseln, lesen kann nur das Notenheft. null = aus.
-const NOTENHEFT = {"x": "vWEpIsv0HsA1w69e9w_IND0h8qOm-Ab0xgkdxsalKIs", "y": "yYaaiNyUJ5TI54I4OiIP2FYeh5ERR0GF5G-9ZqZbot0"};
+const NOTENHEFT = {"x": "vWEpIsv0HsA1w69e9w_IND0h8qOm-Ab0xgkdxsalKIs", "y": "yYaaiNyUJ5TI54I4OiIP2FYeh5ERR0GF5G-9ZqZbot0", "repo": "Andre2108/notenheft-daten"};
 const K_CATALOG = "ewh:app:catalog";
 const K_SEEN = "ewh:app:seen_ids";
 const K_FARBEN = "ewh:app:kursfarben";
@@ -3609,17 +3610,88 @@ async function notenheftVerschluesseln(daten) {
   const epk = await sub.exportKey("jwk", einmal.publicKey);
   return { format: "notenheft-km", v: 1, epk: { kty: "EC", crv: "P-256", x: epk.x, y: epk.y }, salt: b64(salt), iv: b64(iv), ct: b64(ct) };
 }
+// Was zuletzt ans Notenheft ging, steht in state.nh ({ am, noten: {Kürzel: "Note|Fokus"} })
+// - wandert mit der Synchronisierung, Laptop und iPhone kennen also denselben Stand.
+// Das Notenheft übernimmt je Kind einzeln: Wer nicht in der Sendung steht, bleibt dort unverändert.
+const nhWert = e => (e.note == null ? "fehlt" : e.note) + "|" + (e.fokus || "");
+const nhNote = w => String(w).split("|")[0];
+function notenheftAenderungen(r) {
+  const alt = (state.nh && state.nh.noten) || {};
+  const neu = [], geaendert = [];
+  r.daten.ergebnisse.forEach(e => {
+    if (!(e.k in alt)) neu.push(e);
+    else if (alt[e.k] !== nhWert(e)) geaendert.push(Object.assign({ vorher: nhNote(alt[e.k]) }, e));
+  });
+  return { neu, geaendert, alle: neu.concat(geaendert) };
+}
+function notenheftStandAnzeigen() {
+  const p = document.getElementById("nhStand"), b = document.getElementById("nhBtn");
+  if (!NOTENHEFT || !p || !b || !CFG || !state) return;
+  const r = notenheftDaten(), d = notenheftAenderungen(r);
+  const am = state.nh && state.nh.am ? new Date(state.nh.am) : null;
+  const z = n => n === 1 ? "1 Note" : n + " Noten";
+  b.textContent = d.alle.length ? "Neue Noten ans Notenheft (" + d.alle.length + ")" : "An Notenheft senden";
+  b.classList.toggle("primary", !!d.alle.length && !!am);
+  const teile = [];
+  if (d.neu.length) teile.push(z(d.neu.length) + " neu");
+  if (d.geaendert.length) teile.push(d.geaendert.length + " geändert");
+  p.textContent = am
+    ? "Zuletzt gesendet: " + am.toLocaleDateString("de-DE") + ", " + am.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+      + " · " + (teile.length ? "seitdem " + teile.join(", ") : "seitdem keine Änderung") + (r.offen ? " · " + r.offen + " noch nicht fertig" : "")
+    : "Noch nichts aus der App ans Notenheft gesendet" + (r.daten.ergebnisse.length ? " · " + z(r.daten.ergebnisse.length) + " bereit" : "");
+  p.hidden = false;
+}
+function notenheftVermerken(gesendet) {
+  const noten = Object.assign({}, (state.nh && state.nh.noten) || {});
+  gesendet.forEach(e => { noten[e.k] = nhWert(e); });
+  state.nh = { am: Date.now(), noten };
+  save(); notenheftStandAnzeigen();
+}
+// Direkt ins private Notenheft-Repo (eingang/), mit dem Token der Synchronisierung.
+// Eigener Dateiname je Sendung: Eine zweite Sendung überschreibt nie eine, die
+// das Notenheft noch nicht abgeholt hat. null = geklappt, sonst der Grund.
+async function notenheftDirekt(blob) {
+  const cfg = syncCfg();
+  if (!NOTENHEFT.repo || !cfg || !cfg.token) return "Synchronisierung nicht eingerichtet";
+  const pfad = "eingang/" + CFG.meta.storage_id + "-app-" + Date.now() + ".json";
+  try {
+    const r = await syncDateiSchreiben(Object.assign({}, cfg, { repo: NOTENHEFT.repo }), pfad, blob, null, "Klausurmanager-App: " + CFG.meta.storage_id);
+    if (r.ok) return null;
+    return r.status === 404 || r.status === 403 ? "das Sync-Token hat keinen Zugriff auf das Notenheft-Repository" : "GitHub meldet Fehler " + r.status;
+  } catch (e) { return "keine Verbindung"; }
+}
 async function anNotenheft() {
   if (!NOTENHEFT || !CFG || !state) return;
   const r = notenheftDaten();
-  const n = r.daten.ergebnisse.filter(e => e.note).length;
   if (!r.daten.ergebnisse.length) { alert("Noch keine fertig bewertete Arbeit – nichts zu senden."); return; }
-  if (!confirm(n + " Note(n) verschlüsselt fürs Notenheft kopieren?" + (r.offen ? " " + r.offen + " Arbeit(en) sind noch nicht vollständig bewertet und werden ausgelassen." : ""))) return;
-  let txt;
-  try { txt = JSON.stringify(await notenheftVerschluesseln(r.daten)); }
+  const d = notenheftAenderungen(r);
+  const zeigeE = e => e.k + ": " + (e.note == null ? "fehlt" : e.note);
+  let senden;
+  if (!d.alle.length) {
+    if (!confirm("Seit dem letzten Senden hat sich nichts geändert. Trotzdem alle " + r.daten.ergebnisse.length + " Noten erneut senden?")) return;
+    senden = r.daten.ergebnisse;
+  } else {
+    const zeilen = [];
+    if (d.neu.length) zeilen.push("Neu: " + d.neu.map(zeigeE).join(", "));
+    if (d.geaendert.length) zeilen.push("Geändert: " + d.geaendert.map(e => e.k + ": " + e.vorher + " → " + (e.note == null ? "fehlt" : e.note)).join(", "));
+    if (r.offen) zeilen.push(r.offen + " Arbeit(en) noch nicht fertig bewertet – bleiben außen vor.");
+    if (!confirm(d.alle.length + " Note(n) ans Notenheft senden?\n\n" + zeilen.join("\n"))) return;
+    senden = d.alle.map(e => { const x = Object.assign({}, e); delete x.vorher; return x; });
+  }
+  const daten = Object.assign({}, r.daten, { ergebnisse: senden, quelle: CFG.meta.storage_id + "-app-" + Date.now() });
+  let blob, txt;
+  try { blob = await notenheftVerschluesseln(daten); txt = JSON.stringify(blob); }
   catch (e) { alert("Verschlüsseln hat nicht geklappt: " + (e && e.message || e)); return; }
-  try { await navigator.clipboard.writeText(txt); flash("Kopiert – im Notenheft „Ergebnis einfügen“"); return; }
+  const grund = await notenheftDirekt(blob);
+  if (!grund) { notenheftVermerken(senden); flash(senden.length + " Note(n) ans Notenheft geschickt"); return; }
+  try {
+    await navigator.clipboard.writeText(txt);
+    notenheftVermerken(senden);
+    flash("Kopiert – im Notenheft „Ergebnis einfügen“ (" + grund + ")");
+    return;
+  }
   catch (e) { /* weiter mit Datei */ }
+  notenheftVermerken(senden);
   const name = CFG.meta.storage_id + "_Notenheft.json";
   const datei = new File([txt], name, { type: "application/json" });
   if (navigator.canShare && navigator.canShare({ files: [datei] })) {
@@ -3694,7 +3766,7 @@ function setView(v) {
   if (v === "klausuren") renderExamList();
   if (v === "kurs") renderKurs();
   if (v === "bewerten") renderBewerten();
-  if (v === "sichern") { document.getElementById("exportBox").hidden = true; renderStorageInfo(); renderDoneBox(); }
+  if (v === "sichern") { document.getElementById("exportBox").hidden = true; renderStorageInfo(); renderDoneBox(); notenheftStandAnzeigen(); }
   renderHead();
   window.scrollTo(0, 0);
 }
@@ -3940,7 +4012,7 @@ function syncAnsichtErneuern() {
   const y = window.scrollY;
   if (view === "bewerten") renderBewerten();
   else if (view === "kurs") renderKurs();
-  else if (view === "sichern") { renderStorageInfo(); renderDoneBox(); }
+  else if (view === "sichern") { renderStorageInfo(); renderDoneBox(); notenheftStandAnzeigen(); }
   renderHead();
   window.scrollTo(0, y);
 }
