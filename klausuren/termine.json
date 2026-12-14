@@ -2,24 +2,6 @@
  "hinweis": "automatisch aus dem Notenheft (klausurtermine.py) – nur Datum, Kurs, Art und Kursfarbe",
  "termine": [
   {
-   "id": "imp-p-a6afa16f",
-   "datum": "12.10.2026",
-   "art": "Klassenarbeit",
-   "kurs": "E-5d",
-   "fach": "Englisch",
-   "schluessel": "5d|englisch|",
-   "klausur": "ewh-welcome-to-greenwich-5d"
-  },
-  {
-   "id": "imp-p-112b1b63",
-   "datum": "13.10.2026",
-   "art": "Klassenarbeit",
-   "kurs": "D-6c",
-   "fach": "Deutsch",
-   "schluessel": "6c|deutsch|",
-   "klausur": "ewh-westbuehl-6c"
-  },
-  {
    "id": "48cbb52853c7074e46befe70",
    "datum": "27.11.2026",
    "art": "Klassenarbeit",
