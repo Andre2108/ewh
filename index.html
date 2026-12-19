@@ -769,7 +769,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "36c5a142294c";
+const APP_STAND = "6f05b404764e";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -3739,7 +3739,9 @@ async function anNotenheft() {
    2. ausgang/abgleich.json: Quittung des Notenhefts, was dort steht. Der
       Schlüssel dafür entsteht aus dem Sync-Schlüssel (auf allen Geräten gleich).
    Aus dem Vergleich entsteht "Fehlt im Notenheft" in der Übersicht. Hat das
-   Token keinen Zugriff aufs Notenheft-Repo, bleibt der gröbere Vergleich mit
+   Token keinen Zugriff aufs Notenheft-Repo, liegen dieselben Dateien im
+   eigenen Sync-Repo unter nh/ und der PC trägt sie stündlich hin und her
+   (skripte/noten_abgleich.py). Bis zur ersten Quittung bleibt der gröbere Vergleich mit
    der letzten Auswertung am PC (Katalog "bewertet") bzw. letzten Sendung. */
 const K_ABGL = "ewh:app:abgleich";
 const ABGL_TAKT = 60000;
@@ -3814,19 +3816,33 @@ async function nhAbgleich(sofort) {
     if (arbeiten.length && abglHolen().marke !== marke) {
       const pfad = "eingang/abgleich-app.json";
       const blob = await notenheftVerschluesseln({ format: "km-stand", v: 1, quelle: "app", stand: Date.now(), rk, arbeiten });
-      const alt = await syncGh(nhCfg, pfad);
-      const sha = alt.ok ? (await alt.json()).sha : null;
-      const put = await syncDateiSchreiben(nhCfg, pfad, blob, sha, "Klausurmanager-App: Abgleich");
+      const ablegen = async (c, p) => {
+        const alt = await syncGh(c, p), sha = alt.ok ? (await alt.json()).sha : null;
+        return syncDateiSchreiben(c, p, blob, sha, "Klausurmanager-App: Abgleich");
+      };
+      const put = await ablegen(nhCfg, pfad);
       if (put.ok) abglMerken({ marke, zugriff: true });
-      else if (put.status === 403 || put.status === 404) abglMerken({ zugriff: false });
-    }
-    const q = await syncGh(nhCfg, "ausgang/abgleich.json");
-    if (q.ok) {
-      const j = await q.json();
-      if (abglHolen().sha !== j.sha) {
-        try { const d = await syncEntschl(rk, syncInhalt(j)); if (d && d.format === "nh-abgleich") abglMerken({ sha: j.sha, quittung: d, zugriff: true }); }
-        catch (err) { /* noch mit einem alten Schlüssel geschrieben */ }
+      else if (put.status === 403 || put.status === 404) {
+        abglMerken({ zugriff: false });
+        if ((await ablegen(cfg, "nh/abgleich-app.json")).ok) abglMerken({ marke });
       }
+    }
+    // Quittung: direkt vom Notenheft, sonst die Fassung, die der PC gebracht hat
+    for (const [c, p, merk] of [[nhCfg, "ausgang/abgleich.json", "sha"], [cfg, "nh/abgleich.json", "shaPc"]]) {
+      const q = await syncGh(c, p);
+      if (!q.ok) continue;
+      const j = await q.json();
+      if (abglHolen()[merk] === j.sha) { if (merk === "sha") break; continue; }
+      try {
+        const d = await syncEntschl(rk, syncInhalt(j)), bisher = abglHolen().quittung;
+        if (d && d.format === "nh-abgleich") {
+          const patch = {}; patch[merk] = j.sha;
+          if (merk === "sha") patch.zugriff = true;
+          if (!bisher || d.stand > bisher.stand) patch.quittung = d;
+          abglMerken(patch);
+          if (merk === "sha") break;
+        }
+      } catch (err) { /* noch mit einem alten Schlüssel geschrieben */ }
     }
   } catch (err) { /* offline - beim nächsten Mal */ }
   finally { nhAbglLaeuft = false; }
@@ -3887,14 +3903,21 @@ function renderNhAbgleich() {
     titel.textContent = kursName(e.kurs) + " · " + (oberthemaVon(e) || e.titel);
     titel.appendChild(neu("small", "", (e.nachschrift_von ? "Nachschrift zur " : "") + artWort(e) + " vom " +
       (e.nachschrift_von ? (catalog.find(x => x.id === e.nachschrift_von) || e).datum : e.datum)));
-    kopf.querySelector("b").textContent = g.n ? g.n + (g.n === 1 ? " Note" : " Noten") : "gesendet";
+    kopf.querySelector("b").textContent = g.grob ? "prüfen" : g.n ? g.n + (g.n === 1 ? " Note" : " Noten") : "gesendet";
     box.appendChild(kopf);
     if (g.grob) {
-      box.appendChild(neu("p", "nhaInfo", "Seit der letzten Auswertung bzw. Sendung " + (g.n === 1 ? "ist 1 Note" : "sind " + g.n + " Noten") + " dazugekommen."));
+      box.appendChild(neu("p", "nhaInfo", "Seit der letzten Auswertung bzw. Sendung " + (g.n === 1 ? "ist 1 Note" : "sind " + g.n + " Noten") + " dazugekommen. Ob sie schon im Notenheft stehen, ist noch nicht bekannt – die Rückmeldung des Notenhefts fehlt."));
       const b = neu("button", "btn primary", "Öffnen und ans Notenheft senden");
       b.type = "button"; b.style.marginTop = "9px";
       b.onclick = async () => { await loadExam(e); if (CFG && CFG.meta.storage_id === e.id) setView("sichern"); };
       box.appendChild(b);
+      const da = neu("button", "btn quiet", "Steht schon im Notenheft");
+      da.type = "button"; da.style.cssText = "margin:9px 0 0 8px";
+      da.onclick = () => {
+        nhVermerken(e, g.w.kinder.filter(x => x.s === "note"));
+        flash("Vermerkt"); renderExamList();
+      };
+      box.appendChild(da);
     } else {
       // Fehlt noch die ganze Arbeit, ist die Nachschrift nur dort ein Thema, wo sie bekannt ist
       const einzeln = g.liste.filter(x => !g.ganz || x.ns);
@@ -3930,16 +3953,31 @@ function renderNhAbgleich() {
   });
   if (gruppen.length && NOTENHEFT.repo && (!syncCfg() || abglHolen().zugriff === false))
     host.appendChild(neu("p", "nhaInfo", syncCfg()
-      ? "Für den genauen Abgleich je Kind braucht das Sync-Token auch Zugriff auf das Notenheft-Repository (GitHub → Token → Repository access, Contents: Read and write)."
+      ? "Der Abgleich läuft über den PC (stündlich). Sofort geht es, wenn das Sync-Token auch Zugriff auf das Notenheft-Repository hat (GitHub → Token → Repository access, Contents: Read and write)."
       : "Für den genauen Abgleich je Kind unter Einstellungen die Synchronisierung einrichten."));
+}
+// Was ans Notenheft ging bzw. dort steht, beim Stand der Klausur merken.
+function nhVermerken(e, liste) {
+  const data = examData(e), noten = Object.assign({}, (data.nh && data.nh.noten) || {});
+  liste.forEach(x => { noten[x.k] = nhWert(x); });
+  data.nh = { am: Date.now(), noten };
+  if (CFG && state && CFG.meta.storage_id === e.id) save();
+  else { data.saved = new Date().toISOString(); lsSet(K_DATA(e.id), data); }
 }
 async function nhLueckenSenden(g) {
   const e = g.e, w = g.w;
   const ergebnisse = g.liste.map(x => Object.assign({ k: x.k, note: x.note, ns: nhIstNs(g, x) }, x.fokus ? { fokus: x.fokus } : {}));
   const daten = { format: "km-ergebnis", v: 1, id: w.id, quelle: w.quelle + "-app-" + Date.now(), titel: w.titel, kurs: w.kurs, fach: w.fach,
                   datum: w.datum, nachschrift: !!e.nachschrift_von, teil: true, stand: Date.now(), ergebnisse };
-  let grund;
-  try { grund = await notenheftDirekt(await notenheftVerschluesseln(daten), e.id); }
+  let grund, ueberPc = false;
+  try {
+    const blob = await notenheftVerschluesseln(daten);
+    grund = await notenheftDirekt(blob, e.id);
+    if (grund && syncCfg()) {                            // kein direkter Zugriff: der PC bringt die Sendung hin
+      const r = await syncDateiSchreiben(syncCfg(), "nh/eingang/" + e.id + "-app-" + Date.now() + ".json", blob, null, "Klausurmanager-App: " + e.id);
+      if (r.ok) { grund = null; ueberPc = true; }
+    }
+  }
   catch (err) { grund = "Verschlüsseln fehlgeschlagen"; }
   if (grund) { alert("Senden hat nicht geklappt: " + grund + "."); renderNhAbgleich(); return; }
   // Nachschrift auch hier verknüpfen: zählt dann wie eine freigeschaltete "gleiche Arbeit" (nicht im Schnitt der Erstschrift)
@@ -3949,15 +3987,11 @@ async function nhLueckenSenden(g) {
     if (nhIstNs(g, x)) { if (!istNachgeschrieben(st)) updateAbsentStudent(e, x.i, { a: false, wa: true, ng: true, nsart: "gleich" }); }
     else if (istNachgeschrieben(st)) updateAbsentStudent(e, x.i, { wa: false, ng: false, nsart: "" });
   });
-  const offen = CFG && state && CFG.meta.storage_id === e.id, data = examData(e);
-  const noten = Object.assign({}, (data.nh && data.nh.noten) || {});
-  ergebnisse.forEach(x => { noten[x.k] = nhWert(x); });
-  data.nh = { am: Date.now(), noten };
-  if (offen) save(); else { data.saved = new Date().toISOString(); lsSet(K_DATA(e.id), data); }
+  nhVermerken(e, ergebnisse);
   const gesendet = Object.assign({}, abglHolen().gesendet || {});
   ergebnisse.forEach(x => { gesendet[e.id + "|" + x.k] = { note: x.note, am: Date.now() }; delete nhAntwort[e.id + "|" + x.k]; });
   abglMerken({ gesendet });
-  flash(ergebnisse.length + (ergebnisse.length === 1 ? " Note" : " Noten") + " ans Notenheft geschickt");
+  flash(ergebnisse.length + (ergebnisse.length === 1 ? " Note" : " Noten") + (ueberPc ? " unterwegs – der PC bringt sie stündlich ans Notenheft" : " ans Notenheft geschickt"));
   renderExamList();
 }
 // ── „An PC senden“ am Laptop: direkt in den OneDrive-Ordner „Klausurdaten“ ──
