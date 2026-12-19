@@ -551,6 +551,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <div class="kursChips" id="kursChips"></div>
     <div class="filterZeile" id="filterZeile" hidden></div>
     <div class="kpis" id="kpis"></div>
+    <div id="kzwWrap" hidden>
+      <h2>Kürzel geändert</h2>
+      <div class="card" id="kzwList"></div>
+    </div>
     <div id="nhaWrap" hidden>
       <h2>Fehlt im Notenheft</h2>
       <div class="card" id="nhaList"></div>
@@ -769,7 +773,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "6f05b404764e";
+const APP_STAND = "2c1b2c46002f";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -876,6 +880,7 @@ async function loadCatalog(force) {
     const data = await res.json();
     catalog = data.klausuren || [];
     lsSet(K_CATALOG, catalog);
+    kzwAnwenden(data.kuerzel_wechsel);
     nsArtAngleichen();
     renderExamList();
     loadTermine();
@@ -885,6 +890,78 @@ async function loadCatalog(force) {
         '<p class="muted" style="margin:0">Keine Verbindung und noch nichts gespeichert. Einmal mit Netz öffnen, danach geht es offline.</p>';
     } else if (force) { flash("Keine Verbindung — zeige gespeicherte Liste"); }
   }
+}
+/* ---------------- Geänderte Kürzel ----------------
+   Der PC vergleicht stündlich die Kürzel-Tabelle (kuerzel_wechsel.py) und legt
+   Umbenennungen als „kuerzel_wechsel“ in den Katalog - nur Lerngruppe, altes und
+   neues Kürzel. Jedes Gerät zieht sie einmal in allen gespeicherten Ständen, in
+   der lokalen Namensliste und im Notenheft-Vergleich nach und zeigt eine kurze
+   Nachricht, bis sie mit „OK“ bestätigt ist. */
+const K_KZW = "ewh:app:kzw";
+function kzwPasst(kurs, blatt) {       // dieselbe Regel wie namenBlatt()
+  if (!kurs) return false;
+  if (kurs === blatt || (kurs.indexOf("-") >= 0 && kurs.split("-").slice(1).join("-") === blatt)) return true;
+  const teile = s => s.toLowerCase().split(/[\s_-]+/).filter(Boolean).sort().join("|");
+  return teile(kurs) === teile(blatt);
+}
+function kzwStand(st, alt, neu) {
+  if (!st || !Array.isArray(st.students)) return false;
+  let ch = false;
+  st.students.forEach(s => { if (s && s.k === alt) { s.k = neu; ch = true; } });
+  const n = st.nh && st.nh.noten;
+  if (n && alt in n) { if (!(neu in n)) n[neu] = n[alt]; delete n[alt]; ch = true; }
+  return ch;
+}
+function kzwAnwenden(liste) {
+  if (!Array.isArray(liste)) return;
+  const m = lsGet(K_KZW) || { da: {}, offen: [] };
+  let ch = false;
+  liste.forEach(w => {
+    if (!w || !w.id || !w.blatt || !w.alt || !w.neu || m.da[w.id]) return;
+    m.da[w.id] = 1; ch = true;
+    if (!w.pruefen) {
+      catalog.filter(e => kzwPasst(e.kurs, w.blatt)).forEach(e => {
+        if (syncOffen(e.id)) { if (kzwStand(state, w.alt, w.neu)) save(); return; }
+        const d = lsGet(K_DATA(e.id));
+        if (d && kzwStand(d, w.alt, w.neu)) lsSet(K_DATA(e.id), d);
+      });
+      const t = namenTabelle(), b = t && t.blaetter && t.blaetter[w.blatt];
+      if (b && b[w.alt]) { if (!b[w.neu]) b[w.neu] = b[w.alt]; delete b[w.alt]; lsSet(K_NAMEN, t); }
+      const a = abglHolen(), dort = a.quittung && a.quittung.arbeiten;
+      if (dort) {
+        catalog.filter(e => kzwPasst(e.kurs, w.blatt) && dort[e.id]).forEach(e => {
+          const k = dort[e.id];
+          if (w.alt in k) { if (!(w.neu in k)) k[w.neu] = k[w.alt]; delete k[w.alt]; }
+        });
+        lsSet(K_ABGL, a);
+      }
+    }
+    // Neues Gerät: alte Umbenennungen still nachziehen, nur frische melden
+    if (Date.now() - (w.am || 0) < 14 * 864e5) m.offen.push({ blatt: w.blatt, alt: w.alt, neu: w.neu, pruefen: !!w.pruefen });
+  });
+  if (ch) lsSet(K_KZW, m);
+}
+function renderKzw() {
+  const wrap = document.getElementById("kzwWrap"), host = document.getElementById("kzwList");
+  if (!wrap || !host) return;
+  const m = lsGet(K_KZW), offen = (m && m.offen) || [];
+  wrap.hidden = !offen.length;
+  host.textContent = "";
+  if (!offen.length) return;
+  offen.forEach(w => {
+    const p = document.createElement("p"), b = document.createElement("b"), n = nameZu(w.blatt, w.neu);
+    p.style.margin = "0 0 8px";
+    b.textContent = w.alt + " → " + w.neu;
+    p.appendChild(document.createTextNode(w.blatt + ": "));
+    p.appendChild(b);
+    p.appendChild(document.createTextNode((n ? " (" + personName(n) + ")" : "") +
+      (w.pruefen ? " – nicht automatisch angepasst, weil das Kürzel vorher einem anderen Kind gehörte. Bitte am PC mit Claude klären." : " – überall angepasst.")));
+    host.appendChild(p);
+  });
+  const ok = document.createElement("button");
+  ok.type = "button"; ok.className = "btn"; ok.textContent = "OK";
+  ok.onclick = () => { const x = lsGet(K_KZW) || { da: {} }; x.offen = []; lsSet(K_KZW, x); renderKzw(); };
+  host.appendChild(ok);
 }
 /* Wird die App wieder in den Vordergrund geholt, den Katalog still erneuern:
    Nach einer Auswertung am PC steht der neue Stand so ohne Antippen bereit —
@@ -977,7 +1054,7 @@ function zustandLaden() {
   // schon gespeicherten Stand nachziehen - sonst kaeme die Arbeit weiter mit
   // dem alten Kuerzel am PC an und faende in der Kuerzel-Tabelle keinen Namen.
   const umbenannt = CFG.meta.kuerzel_umbenannt || {};
-  state.students.forEach(s => { if (s.k && umbenannt[s.k]) s.k = umbenannt[s.k]; });
+  Object.keys(umbenannt).forEach(alt => kzwStand(state, alt, umbenannt[alt]));
   // Versehentlich geleertes Kürzel (Feld „Kürzel“ beim Bewerten): aus der
   // Klausur wiederherstellen - sonst fehlen Name und Zuordnung bei der Auswertung.
   const kListe = (!nsAuto && Array.isArray(CFG.meta.kuerzel)) ? CFG.meta.kuerzel : [];
@@ -2956,6 +3033,7 @@ function renderExamList() {
   renderGruppierteListe(dl, fertig, true, neuIds);
 
   renderNsBereich();
+  renderKzw();
   renderNhAbgleich();
   renderUnbewertet();
   renderAbgeschlossen();
