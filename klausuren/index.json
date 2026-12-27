@@ -259,7 +259,11 @@
    ],
    "nachschrift_von": "ewh-fabeln-6c",
    "kuerzel_auto": true,
-   "art": "Arbeit"
+   "art": "Arbeit",
+   "status": "fertig",
+   "fertig_am": "27.12.2026",
+   "bewertet": 5,
+   "fehlend": 0
   }
  ]
 }
