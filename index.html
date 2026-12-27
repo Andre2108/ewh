@@ -119,6 +119,11 @@ img.flagge{height:.8em;width:auto;vertical-align:-.05em;border-radius:2px;box-sh
 .sname small{display:block;font-family:var(--mono);font-size:11px;color:var(--soft);margin-top:1px}
 .sstate{font-family:var(--mono);font-size:12px;color:var(--soft);flex:none}
 .sdone{color:var(--ok);font-weight:620}
+/* Markierung: Note wäre bei der anderen Defizitschwelle eine andere */
+.srow.sdTendenz,.srow.sdNote{margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px}
+.srow.sdTendenz{background:#fef9e7;box-shadow:inset 3px 0 0 #e5c04a}
+.srow.sdNote{background:#fde3bf;box-shadow:inset 3px 0 0 var(--warn)}
+.sstate .sdAnders{color:var(--warn);font-weight:620;text-align:right}
 .tick{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
 .tick.part{background:var(--warn)}
 .tick.full{background:var(--ok)}
@@ -643,6 +648,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
         <button type="button" data-schwelle="0.45" aria-pressed="false">Defizitschwelle 45 %</button>
       </div>
       <p class="muted" style="margin:6px 0 0">Wirkt sofort auf alle Noten unten — auch rückwirkend, jederzeit umschaltbar.</p>
+      <button class="btn" type="button" id="sdBtn" aria-pressed="false" style="width:100%;margin-top:10px"></button>
+      <p class="muted" id="sdInfo" style="margin:8px 0 0" hidden></p>
     </div>
     <h2>Arbeiten im Kurs</h2>
     <div class="card" id="notenCard" hidden></div>
@@ -773,7 +780,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "2c1b2c46002f";
+const APP_STAND = "f48fb99ad108";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -1558,18 +1565,54 @@ function renderSchwelleCard() {
   card.querySelectorAll("button[data-schwelle]").forEach(b => {
     b.setAttribute("aria-pressed", String(Math.abs(parseFloat(b.dataset.schwelle) - aktiv) < 1e-6));
   });
+  renderSchwelleDiff();
+}
+/* Markierung auf Wunsch: welche fertigen Noten waeren bei der jeweils anderen
+   Defizitschwelle (45 <-> 50 %) anders? Reine Anzeige - aendert weder Noten
+   noch state, wird je Geraet gemerkt und nicht abgeglichen. */
+const K_SDIFF = "ewh:app:schwellediff";
+let sdAn = !!lsGet(K_SDIFF);
+function andereSchwelle() { return Math.abs(aktuelleSchwelle() - 0.45) < 1e-6 ? 0.5 : 0.45; }
+function schwelleProzent(a) { return Math.round(a * 100) + " %"; }
+function noteGanz(np) { return np === 0 ? 6 : 5 - Math.floor((np - 1) / 3); }
+// Note bei der anderen Schwelle (nach Abwertung) - null, wenn sie gleich bleibt
+// oder die Arbeit noch nicht fertig bewertet ist.
+function schwelleDiff(st) {
+  if (!istProzentual() || st.a) return null;
+  const pr = filled(st);
+  if (!pr.of || pr.n !== pr.of) return null;
+  const jetzt = noteFuer(st).np, punkte = total(st);
+  let roh = 0;
+  computeNotenfindung(CFG.meta.combination_max, andereSchwelle()).forEach(z => { if (punkte >= z[0]) roh = z[1]; });
+  const np = Math.max(0, roh - abwWert(st));
+  return np === jetzt ? null : { np, kurz: notenKurz(np), ganz: noteGanz(np) !== noteGanz(jetzt) };
+}
+function renderSchwelleDiff() {
+  const btn = document.getElementById("sdBtn"), info = document.getElementById("sdInfo");
+  btn.textContent = sdAn ? "Markierung ausblenden" : "Notenänderungen bei " + schwelleProzent(andereSchwelle()) + " markieren";
+  btn.setAttribute("aria-pressed", String(sdAn));
+  btn.onclick = () => { sdAn = !sdAn; lsSet(K_SDIFF, sdAn); renderKurs(); };
+  info.hidden = !sdAn;
+  if (!sdAn) return;
+  const diffs = state.students.map(schwelleDiff).filter(Boolean), ganz = diffs.filter(d => d.ganz).length;
+  const bei = "Bei " + schwelleProzent(andereSchwelle());
+  info.textContent = !diffs.length ? bei + " ändert sich keine fertige Note."
+    : bei + (diffs.length === 1 ? " ändert sich 1 Note" : " ändern sich " + diffs.length + " Noten") +
+      ": " + ganz + " × ganze Note (orange), " + (diffs.length - ganz) + " × nur Tendenz (gelb).";
 }
 function studentRow(i) {
   const st = state.students[i];
   const pr = filled(st), pts = total(st), g = noteFuer(st), done = pr.of > 0 && pr.n === pr.of;
   const person = kursliste[i];
+  const sd = sdAn ? schwelleDiff(st) : null;
   const row = document.createElement("div");
-  row.className = "srow" + (st.a ? " absent" : "");
+  row.className = "srow" + (st.a ? " absent" : "") + (sd ? (sd.ganz ? " sdNote" : " sdTendenz") : "");
   row.innerHTML = '<span class="tick ' + (st.a ? "" : (done ? "full" : (pr.n ? "part" : ""))) + '"></span>' +
     '<span class="sidx">' + String(i + 1).padStart(2, "0") + '</span>' +
     '<span class="sname"></span>' +
     '<span class="sstate ' + (done ? "sdone" : "") + '">' +
-    (st.a ? "fehlt" : (pr.n ? (done ? (pts + " · " + g.kurz) : (pr.n + "/" + pr.of)) : "offen")) + '</span>' +
+    (st.a ? "fehlt" : (pr.n ? (done ? (pts + " · " + g.kurz) : (pr.n + "/" + pr.of)) : "offen")) +
+    (sd ? '<small class="sdAnders">' + schwelleProzent(andereSchwelle()) + ": " + sd.kurz + '</small>' : "") + '</span>' +
     '<button class="missbtn" type="button" aria-pressed="' + (st.a ? "true" : "false") + '">fehlt</button>';
   const mb = row.querySelector(".missbtn");
   mb.title = "Hat nicht mitgeschrieben";
