@@ -783,7 +783,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "b830eb3383c9";
+const APP_STAND = "d28938f24ccf";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -5036,7 +5036,14 @@ function tastaturEinrichten() {
         flash("Als fertig korrigiert markiert");
         save(); renderDoneBox(); renderExamList();
       };
-      const g = fehlendeNotenVon(aktuellerEintrag());
+      // Andere Arbeit als Nachschrift ("nsanders"/"nsneu") wird fuer sich
+      // korrigiert und haelt die Erstschrift nicht auf - sie steht weiter unter
+      // "Nachschriften" und "Fehlende Noten".
+      let g = fehlendeNotenVon(aktuellerEintrag());
+      if (g) {
+        const liste = g.liste.filter(x => x.grund !== "nsanders" && x.grund !== "nsneu");
+        g = liste.length ? Object.assign({}, g, { liste, n: liste.length }) : null;
+      }
       if (g) fehlendDialog(g, "Bevor du die " + artWort(g.e) + " als fertig markierst: Diese Arbeiten haben noch keine Note.",
                            "Trotzdem als fertig markieren", markieren);
       else markieren();
