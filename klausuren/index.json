@@ -237,7 +237,11 @@
     "Stellungnahme: zwei Sichtweisen abwägen",
     "Aus einem inneren Monolog eine Fabel schreiben"
    ],
-   "art": "Arbeit"
+   "art": "Arbeit",
+   "status": "fertig",
+   "fertig_am": "27.12.2026",
+   "bewertet": 25,
+   "fehlend": 5
   },
   {
    "id": "ewh-wolf-kranich-nachschrift-6c",
