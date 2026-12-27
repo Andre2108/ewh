@@ -124,6 +124,9 @@ img.flagge{height:.8em;width:auto;vertical-align:-.05em;border-radius:2px;box-sh
 .srow.sdTendenz{background:#fef9e7;box-shadow:inset 3px 0 0 #e5c04a}
 .srow.sdNote{background:#fde3bf;box-shadow:inset 3px 0 0 var(--warn)}
 .sstate .sdAnders{color:var(--warn);font-weight:620;text-align:right}
+.sdCheck{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;
+  font-size:11px;color:var(--soft);cursor:pointer}
+.sdCheck input{width:22px;height:22px;margin:0;accent-color:var(--ok);cursor:pointer}
 .tick{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
 .tick.part{background:var(--warn)}
 .tick.full{background:var(--ok)}
@@ -780,7 +783,7 @@ const CATALOG_URL = "klausuren/index.json";
 // Stand dieser App-Hülle (Prüfsumme, beim Erzeugen eingesetzt). Liegt online
 // eine neuere Fassung, lädt die App sie selbst nach - Chrome und das iPhone
 // halten die Seite sonst bis zu 10 Minuten im Zwischenspeicher.
-const APP_STAND = "f48fb99ad108";
+const APP_STAND = "b830eb3383c9";
 function neuLaden() {
   const u = new URL(location.href);
   u.searchParams.set("v", Date.now());
@@ -1585,8 +1588,12 @@ function schwelleDiff(st) {
   let roh = 0;
   computeNotenfindung(CFG.meta.combination_max, andereSchwelle()).forEach(z => { if (punkte >= z[0]) roh = z[1]; });
   const np = Math.max(0, roh - abwWert(st));
-  return np === jetzt ? null : { np, kurz: notenKurz(np), ganz: noteGanz(np) !== noteGanz(jetzt) };
+  return np === jetzt ? null : { np, kurz: notenKurz(np), ganz: noteGanz(np) !== noteGanz(jetzt), ok: st.sg === sdStand(st) };
 }
+// "überprüft" (st.sg) gilt fuer genau diese Punktzahl und Abwertung: Aendert
+// sich die Bewertung danach, wird die Note wieder markiert. Wandert mit dem
+// Geraete-Abgleich, geht aber nicht in die Auswertung (exportText).
+function sdStand(st) { return total(st) + "|" + abwWert(st); }
 function renderSchwelleDiff() {
   const btn = document.getElementById("sdBtn"), info = document.getElementById("sdInfo");
   btn.textContent = sdAn ? "Markierung ausblenden" : "Notenänderungen bei " + schwelleProzent(andereSchwelle()) + " markieren";
@@ -1594,11 +1601,14 @@ function renderSchwelleDiff() {
   btn.onclick = () => { sdAn = !sdAn; lsSet(K_SDIFF, sdAn); renderKurs(); };
   info.hidden = !sdAn;
   if (!sdAn) return;
-  const diffs = state.students.map(schwelleDiff).filter(Boolean), ganz = diffs.filter(d => d.ganz).length;
+  const alle = state.students.map(schwelleDiff).filter(Boolean), diffs = alle.filter(d => !d.ok);
+  const ganz = diffs.filter(d => d.ganz).length, okN = alle.length - diffs.length;
   const bei = "Bei " + schwelleProzent(andereSchwelle());
-  info.textContent = !diffs.length ? bei + " ändert sich keine fertige Note."
-    : bei + (diffs.length === 1 ? " ändert sich 1 Note" : " ändern sich " + diffs.length + " Noten") +
-      ": " + ganz + " × ganze Note (orange), " + (diffs.length - ganz) + " × nur Tendenz (gelb).";
+  info.textContent = !alle.length ? bei + " ändert sich keine fertige Note."
+    : bei + (alle.length === 1 ? " ändert sich 1 Note" : " ändern sich " + alle.length + " Noten") +
+      (!diffs.length ? " – alles überprüft ✓"
+        : ". " + (okN ? okN + " überprüft, noch offen: " : "") +
+          ganz + " × ganze Note (orange), " + (diffs.length - ganz) + " × nur Tendenz (gelb).");
 }
 function studentRow(i) {
   const st = state.students[i];
@@ -1606,14 +1616,24 @@ function studentRow(i) {
   const person = kursliste[i];
   const sd = sdAn ? schwelleDiff(st) : null;
   const row = document.createElement("div");
-  row.className = "srow" + (st.a ? " absent" : "") + (sd ? (sd.ganz ? " sdNote" : " sdTendenz") : "");
+  row.className = "srow" + (st.a ? " absent" : "") + (sd && !sd.ok ? (sd.ganz ? " sdNote" : " sdTendenz") : "");
   row.innerHTML = '<span class="tick ' + (st.a ? "" : (done ? "full" : (pr.n ? "part" : ""))) + '"></span>' +
     '<span class="sidx">' + String(i + 1).padStart(2, "0") + '</span>' +
     '<span class="sname"></span>' +
     '<span class="sstate ' + (done ? "sdone" : "") + '">' +
     (st.a ? "fehlt" : (pr.n ? (done ? (pts + " · " + g.kurz) : (pr.n + "/" + pr.of)) : "offen")) +
-    (sd ? '<small class="sdAnders">' + schwelleProzent(andereSchwelle()) + ": " + sd.kurz + '</small>' : "") + '</span>' +
+    (sd && !sd.ok ? '<small class="sdAnders">' + schwelleProzent(andereSchwelle()) + ": " + sd.kurz + '</small>' : "") + '</span>' +
+    (sd ? '<label class="sdCheck"><input type="checkbox"' + (sd.ok ? " checked" : "") + '>überprüft</label>' : "") +
     '<button class="missbtn" type="button" aria-pressed="' + (st.a ? "true" : "false") + '">fehlt</button>';
+  if (sd) {
+    const lab = row.querySelector(".sdCheck");
+    lab.addEventListener("click", ev => ev.stopPropagation());   // nicht die Arbeit öffnen
+    lab.querySelector("input").addEventListener("change", ev => {
+      if (ev.target.checked) st.sg = sdStand(st); else delete st.sg;
+      const y = window.scrollY;
+      save(); renderKurs(); window.scrollTo(0, y);
+    });
+  }
   const mb = row.querySelector(".missbtn");
   mb.title = "Hat nicht mitgeschrieben";
   mb.addEventListener("click", ev => {
